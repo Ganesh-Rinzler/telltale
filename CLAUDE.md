@@ -13,6 +13,10 @@ Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAP
 - Claude writes the code, including core logic.
 - Ganesh owns ground truth: split manifests in `data/splits/`, labels, rubrics. He verifies every result and reproduces every reported number.
 
+## Plans
+
+Before writing code for a parent ticket, write the plan to `docs/plans/dd-mm-yyyy_plan_<two-or-three-word-description>.md` (words joined by hyphens, e.g. `02-12-2026_plan_data-download-loaders.md`). Cover: goal, files per sub-ticket, approach, tests, open questions. Wait for Ganesh's OK before coding. If the plan changes, update the file and say what changed. The plan is committed under the parent ticket ID.
+
 ## Learning loop (for every new piece of non-boilerplate code)
 
 1. Before writing it: a short concept brief (what and why, in plain terms).
@@ -51,7 +55,7 @@ scripts/        dataset download scripts
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
-docs/           PRD.md, decisions.md
+docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
 
 Folders for later stages (`services/api/`, `frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
