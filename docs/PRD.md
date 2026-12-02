@@ -1,0 +1,301 @@
+# Telltale — Project Requirements Document
+
+Last updated: 2026-12-02 · Owner: Ganesh
+
+This file is the master copy of the PRD. Edit it here, in the repo. (An earlier Claude Doc version exists but is no longer maintained.)
+
+## 1. Problem statement
+
+Telltale turns raw multivariate sensor data into five honest answers: is something wrong, how long until failure, how sure are we, why, and what if. It is the first of three portfolio projects and the ML-engineering one, so its real product is evaluation rigor, not the dashboard.
+
+**Who has the problem.** A reliability or maintenance engineer watching equipment with many sensors. Unplanned failures are expensive, and so is replacing parts that still had life left.
+
+**The questions they need answered:**
+
+1. Is the machine behaving abnormally right now?
+2. How many operating cycles does it have left (remaining useful life, RUL)?
+3. How confident is that estimate?
+4. Which sensors drive the alarm or the estimate?
+5. If a reading had stayed in a different range, how would the estimate change?
+
+**Why typical tools fall short.** Threshold dashboards alarm on single sensors and miss changed relationships between them. Many ML demos report one inflated number (often point-adjusted F1), give point estimates with no uncertainty, and wrap results in LLM stories that are not checked against the model. Telltale's answer is to measure every layer against a simple baseline on held-out data, report intervals with their width, test explanations for faithfulness, and label what-if output as a model estimate, not a cause.
+
+## 2. Goals and non-goals
+
+The goal is a defensible, end-to-end ML system on public benchmarks: every claimed number beats a simple baseline on held-out data and can be reproduced with one command. Stages 0–3 alone make a complete project; stages 4–5 add value.
+
+**Goals**
+
+- Detect anomalies on SKAB and beat a rolling z-score baseline on held-out files.
+- Predict RUL on NASA C-MAPSS and beat a baseline on RMSE and the benchmark scoring function, on held-out engines.
+- Attach calibrated prediction intervals to RUL, reporting coverage and width together.
+- Explain predictions with feature contributions that pass a faithfulness test; an LLM narrates only checked evidence.
+- Answer what-if questions with uncertainty and stated assumptions.
+- Ship it as a product: FastAPI, PostgreSQL, React dashboard, Docker Compose, CI, and an AWS deployment within the free credit window.
+
+**Non-goals**
+
+- Causal claims. What-if output shows what the model believes, not what the machine would do.
+- Cross-dataset transfer. No model trained on SKAB is applied to C-MAPSS or the reverse.
+- Real-time streaming. Data is scored in batches; no message queue.
+- Production guarantees (uptime, multi-tenant scale, security hardening beyond basic auth).
+- Beating published state of the art. Papers use different protocols; the comparison that counts is baseline versus model on our frozen splits.
+- NAB, wearable or sports data in v1. Each could later become its own task with its own evaluation.
+
+## 3. System overview
+
+Telltale has two data tracks that never share a model: SKAB for anomaly detection and C-MAPSS for RUL. They meet in the explanation and what-if layers and in one API and dashboard.
+
+```mermaid
+flowchart LR
+    S0["Stage 0<br/>Data audit<br/>frozen splits"]
+    S1["Stage 1<br/>Anomaly detection<br/>SKAB"]
+    S2["Stage 2<br/>RUL prediction<br/>C-MAPSS"]
+    S3["Stage 3<br/>Uncertainty<br/>intervals, API, DB<br/>(minimum complete project)"]
+    S4["Stage 4<br/>Explanations<br/>SHAP, checked LLM"]
+    S5["Stage 5<br/>What-if<br/>dashboard, deploy"]
+    S0 --> S1
+    S0 --> S2
+    S1 -. harness only .-> S2
+    S1 --> S4
+    S2 --> S3
+    S2 --> S4
+    S3 --> S4
+    S3 --> S5
+    S4 --> S5
+```
+
+Solid arrows pass models or outputs; the dashed arrow passes only the harness. Stage 1 gives stage 2 its harness (splits, metrics, MLflow, CI), not its model. Stage 3 wraps the stage 2 model with intervals, stage 4 explains both models, and stage 5 combines the RUL model, its intervals and its explanations into scenarios.
+
+## 4. Data
+
+Two public datasets from different sensor environments, each with its own loader, model and evaluation script, plus synthetic injection for controlled tests. They are never merged into one training pipeline.
+
+| Dataset | What it is | Used for | Split rule |
+| --- | --- | --- | --- |
+| [SKAB](https://github.com/waico/SKAB) (Katser & Kozitsin, 2020) | Water-circulation testbed; 8 sensors (accelerometers, current, pressure, temperature, thermocouple, voltage, flow rate) plus an anomaly label; 35 CSV files, each one experiment with one anomaly (valve closures, shaft imbalance, cavitation, and others) | Stage 1 anomaly detection | By file, never by row. Normal-only files feed training. |
+| [NASA C-MAPSS](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data) (Saxena et al., 2008) | Simulated turbofan run-to-failure data; 21 sensors and 3 operating settings per cycle; four subsets. FD001: 100 train and 100 test engines, one condition, one fault mode. FD004: 248 / 249 engines, six conditions, two fault modes | Stages 2–5 (RUL, uncertainty, explanations, what-if) | By engine unit, never by row or cycle. Validation and calibration engines are carved from the training set. |
+| Synthetic injection | Known anomalies (spike, level shift, drift, noise burst) inserted into clean series at set magnitudes | Stage 1 controlled analysis | Applied to normal data only; reported separately, never as the headline |
+
+**Rules that apply to every dataset**
+
+- Three splits: train, validation, test. No file or engine appears in more than one.
+- Scalers, thresholds and any fitted statistic are fitted on training data only.
+- Test sets are frozen in stage 0 and recorded in a split manifest checked into the repo (`data/splits/`). Nothing is tuned on them.
+- C-MAPSS's official test trajectories stop before failure, and the true RUL is given only for their last cycle. They are the final held-out set; validation comes from training engines.
+- Start with FD001. FD002–FD004 are added only after FD001 meets its exit criterion.
+- SKAB is GPL v3.0 and C-MAPSS is a public NASA dataset; raw data is downloaded by a script, not committed.
+
+## 5. Stages
+
+Six gated stages, about 8–9 weeks. A stage starts only when the previous one meets its exit criterion. Expected outcomes are written as hypotheses to test, not target numbers; no number goes in this doc until Ganesh has reproduced it.
+
+### Stage 0 — Data audit and frozen splits (week 0–1)
+
+- **Purpose:** know the data before modelling it, and lock the test sets before any tuning can touch them.
+- **Builds on:** nothing. **Passes on:** the split manifest and loaders every later stage uses.
+- **Work:** download scripts; repo skeleton; exploration notebook for SKAB (sensor plots per fault type, anomaly share, segment lengths) and C-MAPSS FD001 (sensor trends per engine, flat sensors, lifetime distribution).
+- **Ganesh owns:** the split manifest (which SKAB files and C-MAPSS engines go where), frozen and hashed.
+- **Exit:** manifest committed; a test asserts no file or engine overlaps between splits; Ganesh can describe both datasets in two minutes.
+- **Findings to record:** anomaly share per file, typical segment length, which sensors move for each fault type, which C-MAPSS sensors are constant.
+
+### Stage 1 — Anomaly detection on SKAB (weeks 1–2)
+
+- **Purpose:** answer "is something wrong right now?" and build the evaluation harness the rest of the project reuses.
+- **Builds on:** stage 0 splits. **Passes on:** the harness (loaders, metrics, MLflow conventions, CI) to stage 2; the detector and its scores to stage 4.
+- **Methods:**
+    - Baseline: rolling z-score per sensor, max |z| across sensors as the score; a fixed z-score variant (statistics from normal training data) for comparison.
+    - Model: Isolation Forest (Liu, Ting & Zhou, 2008) on windowed multivariate features.
+    - Thresholds chosen on validation files only.
+    - Later comparison (optional): a small PyTorch autoencoder scored by reconstruction error.
+    - Synthetic injection harness for controlled tests.
+    - MLflow tracking (local), pytest, GitHub Actions.
+- **Evaluation:** precision, recall and F1, plain and point-adjusted, on held-out files. Point adjustment counts a whole segment as found after one hit, which inflates scores (Kim et al., 2022), so plain F1 is the headline. Synthetic recovery is reported by anomaly type and magnitude, separately.
+- **Exit:** Isolation Forest beats the baseline on plain F1 on held-out real SKAB files.
+- **Hypotheses:**
+    - H1.1 The rolling z-score flags anomaly onsets, then loses them as the window absorbs the new level: low plain recall, and a large gap between plain and point-adjusted F1.
+    - H1.2 Isolation Forest wins on plain F1 because it sees changed relationships between sensors.
+    - H1.3 On synthetic data, z-score catches spikes well and slow drifts poorly.
+
+### Stage 2 — RUL prediction on C-MAPSS (weeks 3–4)
+
+- **Purpose:** answer "how long until failure?"
+- **Builds on:** the stage 1 harness, not its model (different data). **Passes on:** the trained model and feature pipeline to stages 3, 4 and 5.
+- **Methods:**
+    - Target: cycles to failure, capped at a maximum (about 125–130 cycles, chosen on validation), because early-life sensors carry no failure signal (Heimes, 2008).
+    - Baselines: constant training-mean RUL; linear regression on the latest cycle's sensors.
+    - Model: gradient boosting on window features (last value, mean, slope and spread over the last k cycles), constant sensors dropped.
+    - Sequence model (1D CNN or LSTM in PyTorch; Babu et al., 2016; Zheng et al., 2017) only if gradient boosting plateaus and the gain justifies it.
+- **Evaluation:** RMSE and the NASA scoring function (Saxena et al., 2008) on the last cycle of each held-out test engine. With d = predicted RUL − true RUL, late predictions cost more than early ones:
+
+$$
+s = \sum_i \begin{cases} e^{-d_i/13} - 1 & d_i < 0 \\ e^{d_i/10} - 1 & d_i \ge 0 \end{cases}
+$$
+
+- **Exit:** the model beats both baselines on RMSE and the scoring function on held-out engines.
+- **Hypotheses:**
+    - H2.1 Gradient boosting beats both baselines on both metrics.
+    - H2.2 Errors are largest for engines with short observed histories and near the cap.
+
+### Stage 3 — Uncertainty, API and persistence (week 5)
+
+- **Purpose:** answer "how sure are we?" and expose the validated models as a service.
+- **Builds on:** the stage 2 model. **Passes on:** intervals to stages 4 and 5; the API and database to everything after.
+- **Methods:**
+    - Split conformal prediction on a separate set of calibration engines (Vovk et al., 2005; Angelopoulos & Bates, 2021), one prediction per engine so calibration points stay independent.
+    - Alternative: quantile gradient boosting (Koenker & Bassett, 1978) made calibrated with conformalized quantile regression (Romano et al., 2019), giving intervals whose width varies.
+    - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing datasets, runs, predictions, intervals and anomaly events.
+- **Evaluation:** empirical coverage at a 90% target (to be confirmed) on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
+- **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there.
+- **Hypotheses:**
+    - H3.1 Split conformal hits the target overall but gives the same width everywhere; the quantile version gives narrower intervals near failure.
+    - H3.2 Coverage is uneven across RUL bands even when the overall number looks right.
+
+### Stage 4 — Explanations (week 6)
+
+- **Purpose:** answer "why?" with evidence a reviewer can check.
+- **Builds on:** stage 1 and 2 models, stage 3 intervals. **Passes on:** feature contributions to the what-if layer and the dashboard.
+- **Methods:**
+    - SHAP feature contributions (Lundberg & Lee, 2017), using TreeSHAP for both gradient boosting and Isolation Forest; for anomalies, each sensor's deviation from its normal training range as a simpler second view.
+    - An LLM receives structured evidence only (scores, top features, deviations, interval) through a provider-agnostic interface (local Ollama or a free tier), with every response cached and the model ID and date recorded.
+    - A checker compares every number and sensor name in the narrative with the evidence and rejects mismatches.
+    - Docker Compose for API and database.
+- **Evaluation:**
+    - Faithfulness: replacing the top-k features with their training median should move the score more than replacing k random features.
+    - Narrative consistency: share of narratives where every number and name matches the evidence, before and after the checker.
+- **Exit:** perturbing top-ranked features changes the score as claimed; published narratives match the evidence.
+- **Hypotheses:**
+    - H4.1 The top-3 SHAP features move the RUL prediction several times more than random features.
+    - H4.2 Unchecked LLM narratives sometimes misstate numbers; the checker catches them.
+
+### Stage 5 — What-if and product polish (weeks 7–8)
+
+- **Purpose:** answer "what if?" and ship the whole system.
+- **Builds on:** stages 2, 3 and 4 together. **Passes on:** the finished product.
+- **Methods:**
+    - The user changes one or more sensor values or recent trends; values are clamped to the training range; window features are recomputed; the model and conformal interval re-run.
+    - Output: change in predicted RUL, with interval, the SHAP view of the change, and stated assumptions.
+    - A distance-to-training-data check flags scenarios the model has not seen, since C-MAPSS sensors move together and changing one alone can create impossible combinations.
+    - React + TypeScript dashboard with ECharts; recorded demo; README led by results; AWS deployment via Terraform with billing alerts, then teardown.
+- **Evaluation:** outputs stay bounded and repeatable; out-of-range scenarios are flagged; every scenario shows its assumptions.
+- **Exit:** scenarios return changes with uncertainty and clear assumptions; the whole system runs locally with one command and is documented.
+- **Hypotheses:**
+    - H5.1 Single-sensor changes often trigger the unseen-scenario flag, which shows why what-if is a model estimate and not a cause.
+
+## 6. Evaluation integrity
+
+A number goes in the README only if it came from a frozen test set, beats a stated baseline, and Ganesh has reproduced it from a clean checkout.
+
+- **Ownership:** Ganesh owns ground truth, split manifests and rubrics. Claude writes the code, including core logic, but never writes, inspects for tuning, or tunes on test data.
+- **Frozen tests:** test sets are fixed in stage 0, before any model exists. Hyperparameters, thresholds, the RUL cap and conformal calibration use training, validation or calibration data only.
+- **Reproducibility:** one script per task runs baseline and model and writes a results table; MLflow records parameters, metrics, data version and git commit for every run; random seeds are fixed.
+- **Honest reporting:** plain F1 leads, point-adjusted beside it; coverage always with width; synthetic results kept apart from real ones; failures documented in the README.
+- **Stage review:** each stage is checked against its exit criterion in a fresh session before the next begins.
+- **Learning loop per piece of code:** concept brief, prediction, walkthrough, one change with a predicted effect, then two or three explain-back answers in the decision log.
+
+## 7. Architecture and stack
+
+A Python ML package sits behind a FastAPI service, with PostgreSQL for state and a React dashboard on top; everything runs locally with Docker Compose and on CPU.
+
+| Component | Responsibility | Technology |
+| --- | --- | --- |
+| ML package | Loaders, features, models, evaluation scripts, synthetic injection | Python 3.12, NumPy, Pandas, scikit-learn, PyTorch (only if justified), SHAP |
+| Environment | Dependencies and lockfile | uv |
+| Experiment tracking | Parameters, metrics, artifacts per run | MLflow, local file or SQLite backend |
+| API service | Dataset, scoring, prediction, explanation and what-if endpoints; request and response validation | FastAPI, Pydantic |
+| Database | Datasets, series, runs, model metadata, predictions, intervals, anomaly events, explanations | PostgreSQL |
+| Background work | Training and batch scoring | FastAPI background tasks or a job table; a queue only if these prove insufficient |
+| LLM narration | Plain-language text from structured evidence, checked before display | Provider-agnostic interface; Ollama or a free tier; cached |
+| Dashboard | Charts with anomaly highlights, RUL with interval, explanation panel, what-if controls | React, TypeScript, ECharts |
+| Infrastructure | Reproducible local stack, CI, one cloud deployment | Docker Compose, GitHub Actions, AWS (ECS or EC2, RDS or a Postgres container, S3) via Terraform |
+
+**Build order** (from the portfolio plan; stages map onto it):
+
+1. ML pipeline and evaluation script (stages 0–2)
+2. Tests and CI (stage 1 onward)
+3. FastAPI (stage 3)
+4. PostgreSQL persistence (stage 3)
+5. Docker Compose (stage 4)
+6. React dashboard (stage 5)
+7. Background workers, only if needed
+8. AWS deployment, last (stage 5)
+
+**Repository** (public on GitHub; grows stage by stage):
+
+```
+telltale/
+├── CLAUDE.md
+├── README.md
+├── pyproject.toml          # uv-managed; ruff + pytest config
+├── docs/                   # PRD.md, decisions.md
+├── data/raw/               # gitignored, filled by scripts/
+├── data/splits/            # committed, frozen split manifests
+├── scripts/                # dataset download scripts
+├── notebooks/              # stage 0 exploration only, outputs cleared
+├── src/telltale/           # data/, eval/, anomaly/, rul/
+└── tests/
+```
+
+Added later: `.github/workflows/` (stage 1), `services/api/` (stage 3), `docker-compose.yml` (stage 4), `frontend/` and `infra/` (stage 5).
+
+**Branching and tickets:** work is tracked as tickets `TAT-NN` on one shared counter (GitHub Issues, one milestone per stage, starting with a Setup milestone before stage 0). A parent ticket is one branch `TAT-NN-short-title` off `dev` and one pull request; its sub-tickets take the next numbers and are the commits on that branch, each commit prefixed with its sub-ticket ID: `TAT-NN: <Short title>: <brief description>`. PRs are merged into `dev` with a merge commit, so sub-ticket commits stay in history. `main` holds only stage-complete, reviewed work: `dev` is merged into `main` once per stage, when the stage meets its exit criterion, and tagged `stage-N`.
+
+**Setup milestone (before stage 0):** TAT-01 docs and architecture setup (sub-tickets TAT-02 PRD, TAT-03 decision log, TAT-04 CLAUDE.md, TAT-05 .gitignore); TAT-06 project skeleton (uv project, `src/telltale/` layout, ruff and pytest config, one passing test; sub-tickets planned with its prompt).
+
+AWS rules: open the account only when ready to deploy, set a zero-spend budget and billing alert on day one, avoid EKS, NAT gateways and GPU instances, record the demo, then tear down with one Terraform command.
+
+## 8. Risks, open questions and glossary
+
+### Risks
+
+| Risk | Mitigation |
+| --- | --- |
+| Leakage through splits, scaling or threshold choice | Split manifest frozen in stage 0; fit-on-train enforced in code and tested |
+| Inflated anomaly scores from point adjustment | Plain F1 as headline; both reported |
+| Intervals that pass by being wide | Width and interval score always reported with coverage |
+| What-if read as causal | Assumptions and unseen-scenario flag shown in the interface |
+| LLM narratives drifting from evidence | Structured input only; automated number and name check |
+| Scope creep (more datasets, deep models) | Gated stages; sequence model and FD002–FD004 only after exit criteria |
+| Cloud cost | Local first; billing alerts; Terraform teardown |
+
+### Open questions
+
+- Hardware (RAM, GPU) is unknown; it decides which local LLM is practical in stage 4.
+- Coverage target for stage 3: 90% assumed, to be confirmed.
+- Conformal method: plain split conformal or the quantile version. Decide in stage 3 on validation results.
+- Whether to add the PyTorch autoencoder in stage 1 or defer it.
+- The name Telltale is provisional.
+
+### Glossary
+
+| Term | Meaning |
+| --- | --- |
+| Anomaly score | A number per time step; higher means less like normal training data |
+| Rolling z-score | (value − recent mean) / recent standard deviation |
+| Isolation Forest | Random trees that isolate unusual points in fewer splits |
+| Point-adjusted F1 | F1 after counting a whole anomaly segment as found once any point in it is flagged |
+| RUL | Remaining useful life: operating cycles until failure |
+| Piecewise-linear target | RUL capped at a maximum because early-life data shows no degradation |
+| NASA scoring function | Asymmetric error measure that penalizes late (over-optimistic) RUL predictions more |
+| Coverage | Share of true values that fall inside the predicted intervals |
+| Conformal prediction | Turns a model's errors on calibration data into intervals with a coverage guarantee |
+| SHAP | Splits a prediction into per-feature contributions |
+| Faithfulness | Whether features an explanation ranks highest actually move the prediction |
+| Leakage | Information from evaluation data reaching training or tuning |
+
+### References
+
+- Katser & Kozitsin (2020). Skoltech Anomaly Benchmark (SKAB). Kaggle / [GitHub](https://github.com/waico/SKAB).
+- Saxena, Goebel, Simon & Eklund (2008). Damage propagation modeling for aircraft engine run-to-failure simulation. PHM 2008. [Dataset](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data).
+- Liu, Ting & Zhou (2008). Isolation Forest. ICDM.
+- Kim et al. (2022). Towards a rigorous evaluation of time-series anomaly detection. AAAI.
+- Heimes (2008). Recurrent neural networks for remaining useful life estimation. PHM 2008.
+- Babu, Zhao & Li (2016). Deep convolutional neural network based regression approach for estimation of remaining useful life. DASFAA.
+- Zheng et al. (2017). Long short-term memory network for remaining useful life estimation. ICPHM.
+- Koenker & Bassett (1978). Regression quantiles. Econometrica.
+- Vovk, Gammerman & Shafer (2005). Algorithmic Learning in a Random World. Springer.
+- Romano, Patterson & Candès (2019). Conformalized quantile regression. NeurIPS.
+- Angelopoulos & Bates (2021). A gentle introduction to conformal prediction and distribution-free uncertainty quantification. arXiv.
+- Lundberg & Lee (2017). A unified approach to interpreting model predictions. NeurIPS.
+
+References without links are cited from standard literature and should be checked before the README quotes them.
