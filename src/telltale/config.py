@@ -1,4 +1,4 @@
-"""Project paths, resolved from this file's location so they do not depend on the working directory."""
+"""Project paths, resolved from this file's location, not the working directory."""
 
 from pathlib import Path
 
