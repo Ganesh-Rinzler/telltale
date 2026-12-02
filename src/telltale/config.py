@@ -11,3 +11,4 @@ RAW_DATA_DIR: Path = DATA_DIR / "raw"
 SPLITS_DIR: Path = DATA_DIR / "splits"
 
 SKAB_RAW_DIR: Path = RAW_DATA_DIR / "skab"
+CMAPSS_RAW_DIR: Path = RAW_DATA_DIR / "cmapss"
