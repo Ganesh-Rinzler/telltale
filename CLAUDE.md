@@ -1,0 +1,86 @@
+# CLAUDE.md — Telltale
+
+Instructions for Claude Code working in this repo. Read `docs/PRD.md` for the full plan; this file holds the rules.
+
+## Project
+
+Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAPSS), calibrated uncertainty, explanations and what-if, as one system. Portfolio project; the real product is honest evaluation.
+
+**Current stage: Stage 0 — data audit and frozen splits.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
+
+## Roles
+
+- Claude writes the code, including core logic.
+- Ganesh owns ground truth: split manifests in `data/splits/`, labels, rubrics. He verifies every result and reproduces every reported number.
+
+## Learning loop (for every new piece of non-boilerplate code)
+
+1. Before writing it: a short concept brief (what and why, in plain terms).
+2. Before running it: ask Ganesh to predict the result. Wait for the prediction.
+3. After it runs: walk through the code; answer his questions.
+4. Suggest one parameter or input to change and ask him to predict the effect.
+5. Pose two or three explain-back questions; he records answers in `docs/decisions.md`.
+
+Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4–5 but still gets a one-line summary.
+
+## Evaluation integrity (non-negotiable)
+
+- Never modify files in `data/splits/`. Propose changes; Ganesh makes them.
+- Never use test data for tuning, threshold selection, feature selection, early stopping, the RUL cap or conformal calibration. Do not open or summarize test-set contents to inform modelling choices.
+- Fit scalers, thresholds and any statistic on training data only.
+- Split SKAB by file and C-MAPSS by engine unit; never by row or cycle.
+- Every model is compared against its baseline on the same frozen split.
+- Report plain F1 before point-adjusted F1; report interval width with coverage; keep synthetic results separate from real ones.
+- Never write a metric into README.md or docs. Results go there only after Ganesh reproduces them. When you show a number, say it is unreproduced.
+- Fix random seeds; log parameters, metrics, data version and git commit to MLflow for every run.
+
+## Scope
+
+- Ask before adding any dependency, framework or service not listed in the PRD stack.
+- No queues, microservices or extra frameworks unless the PRD stage calls for them.
+- Gradient boosting before any PyTorch sequence model; C-MAPSS FD001 before FD002–FD004.
+- Licensing: this repo is MIT. Never copy code from the SKAB repository (GPL v3.0) or other copyleft sources; write our own implementations. Never commit dataset files; they stay under their own terms.
+- LLM calls (stage 4 onward): provider-agnostic interface, cache every response, record model ID and date. Never use the Anthropic API; `ANTHROPIC_API_KEY` must not be set. Send only public data.
+
+## Repo layout
+
+```
+src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/
+tests/          pytest; includes split-overlap and manifest-hash tests
+scripts/        dataset download scripts
+notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
+data/raw/       gitignored
+data/splits/    committed, frozen (Ganesh only)
+docs/           PRD.md, decisions.md
+```
+
+Folders for later stages (`services/api/`, `frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
+
+## Commands
+
+```
+uv sync                     # install
+uv run pytest               # tests
+uv run ruff check .         # lint
+uv run ruff format .        # format
+uv add <pkg>                # add a dependency (ask first)
+```
+
+## Code style
+
+- Python 3.12, type hints on public functions, short docstrings.
+- Small, testable functions in `src/`; scripts are thin wrappers.
+- Paths from a single config module, not hard-coded.
+- Tests for metrics and splitting logic before they are used for results.
+
+## Git
+
+- **Tickets:** `TAT-NN`, one shared counter, increasing, never reused. GitHub Issues titled `TAT-NN: <title>`, in a milestone per stage (Setup, Stage 0, Stage 1, …).
+    - A **parent ticket** = one branch = one PR.
+    - Its **sub-tickets** (GitHub sub-issues) take the next numbers and are the units of work on that branch. The next parent takes the next free number after them (e.g. parent TAT-01, sub-tickets TAT-02…05, next parent TAT-06).
+    - Ganesh creates tickets and assigns IDs. Ask for them before starting; never invent one. Work outside the planned sub-tickets needs a new ID from Ganesh.
+- **Branches:** `main` (stage-complete, reviewed only) ← `dev` (integration) ← parent-ticket branches named `TAT-NN-short-kebab-title`, always created from `dev`.
+- **Commit messages:** `TAT-NN: <Short title>: <brief description>`, where TAT-NN is the **sub-ticket** being worked on. Subject ≤ 72 characters, imperative mood ("add", not "added"). Optional body after a blank line explains why. A sub-ticket may have several commits. Example: `TAT-03: Decision log: add decisions table and explain-back section`.
+- **PRs:** into `dev`, titled with the **parent** ticket (`TAT-01: Docs and architecture setup`), description lists `Closes #…` for the parent and each sub-ticket. Merged with a **merge commit** (not squash), so sub-ticket commits stay in history. Never commit or push to `main`.
+- **Releases:** `dev` → `main` once per stage after review, as a merge commit `Release stage N: <name>`, tagged `stage-N`. Ganesh does this.
+- Never commit raw data, `mlruns/`, `.venv/` or secrets.
