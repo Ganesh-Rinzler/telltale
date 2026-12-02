@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+
+# Telltale
+# Ignore the contents of data/raw/ (not the directory itself) so its .gitkeep can be tracked.
+data/raw/*
+!data/raw/.gitkeep
+mlruns/
+mlartifacts/
