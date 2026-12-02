@@ -9,3 +9,5 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = DATA_DIR / "raw"
 SPLITS_DIR: Path = DATA_DIR / "splits"
+
+SKAB_RAW_DIR: Path = RAW_DATA_DIR / "skab"
