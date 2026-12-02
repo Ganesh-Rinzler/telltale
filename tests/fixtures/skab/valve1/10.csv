@@ -1,0 +1,4 @@
+datetime;Accelerometer1RMS;Accelerometer2RMS;Current;Pressure;Temperature;Thermocouple;Voltage;Volume Flow RateRMS;anomaly;changepoint
+2020-01-03 00:00:00;0.1;0.2;1.5;0.05;70.0;25.0;230;32.0;0;0
+2020-01-03 00:00:01;0.1;0.2;1.5;0.05;70.0;25.0;230;32.0;0;0
+2020-01-03 00:00:02;0.25;0.35;1.9;0.15;70.8;25.4;228;22.0;1;1

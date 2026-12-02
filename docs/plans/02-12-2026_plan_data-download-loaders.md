@@ -50,7 +50,9 @@ Get both datasets onto disk reproducibly (pinned source and SHA-256 recorded) an
 - `pyproject.toml`, `uv.lock` (via `uv add pandas numpy`)
 - `docs/decisions.md` (row: 2026-12-02, "Stage 0 dependencies: pandas, numpy", alternatives: none, reason: data loading)
 - `src/telltale/data/__init__.py`, `src/telltale/data/skab.py` (new)
-- `tests/fixtures/skab/anomaly-free/anomaly-free.csv`, `tests/fixtures/skab/valve1/0.csv`, `tests/fixtures/skab/valve1/10.csv`, `tests/fixtures/skab/valve2/2.csv`, `tests/fixtures/skab_bad/valve1/0.csv` (tiny synthetic, ~5 rows each, invented values)
+- `tests/fixtures/README.md` (states that all fixtures are synthetic)
+- `tests/fixtures/skab/anomaly-free/anomaly-free.csv`, `tests/fixtures/skab/valve1/{0,2,10}.csv`, `tests/fixtures/skab/valve2/2.csv` (tiny synthetic, 3–5 rows each, invented values; `valve1/2` and `valve1/10` test the numeric sort)
+- `tests/fixtures/skab_bad/valve1/0.csv` (missing `Pressure`), `1.csv` (anomaly-free header outside the anomaly-free file), `2.csv` (label value 2)
 - `tests/test_skab_loader.py` (new)
 
 **Approach**
