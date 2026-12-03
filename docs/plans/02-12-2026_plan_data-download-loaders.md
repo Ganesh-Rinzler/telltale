@@ -89,6 +89,11 @@ Get both datasets onto disk reproducibly (pinned source and SHA-256 recorded) an
 - test RUL hand-computed: last row of each unit equals its RUL-file value; earlier rows count up by one per cycle
 - RUL-file length mismatch, wrong column count, bad subset/split → `ValueError`
 
+**Added during implementation (2026-12-03)**
+- Extra loader checks: missing values (a row cut short), non-integer `unit`/`cycle`, duplicate unit and cycle, negative or non-integer RUL values, missing file (`FileNotFoundError` pointing to the download script).
+- Extra tests: values land in the right columns; RUL lines follow ascending unit order even if the file is unsorted; no cap on a 200-cycle engine; short row, duplicate cycle and missing file rejected. Error cases write their invented files to `tmp_path`.
+- `tests/fixtures/README.md` lists the `cmapss/` fixtures.
+
 **Learning loop:** as for TAT-14.
 
 ## End of ticket
