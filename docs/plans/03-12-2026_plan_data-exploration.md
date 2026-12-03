@@ -84,7 +84,11 @@ No option is chosen. Written and committed under TAT-18.
 
 Clear All Outputs in both notebooks before committing.
 
+## Resolved questions (2026-12-03)
+
+1. **SKAB exploration sees future test files.** No SKAB split exists yet, so exploration covers files that later land in test, and the final SKAB numbers cannot be called fully blind. Approved: explore all files, use the findings only for split and protocol design, make later feature and threshold choices from training and validation files only, and record this limitation in the findings doc. (Rejected: freeze the file split first and explore only non-test files.)
+2. **`count_units` instead of the test loader** (see TAT-18). Approved.
+
 ## Open questions
 
-1. **SKAB exploration sees future test files.** No SKAB split exists yet, and the questions are per file, so you will see sensor values and labels of files that later land in test. Consequence: choices informed by these plots (which sensors, window length, protocol) are partly informed by test data, and the final SKAB numbers cannot be called fully blind. Proposed: explore all files as asked, use the findings only for split and protocol design, make later feature and threshold choices from training and validation files only, and record this limitation in the findings doc. Alternative: freeze the SKAB file split first (from file names only) and explore only non-test files.
-2. **`count_units` instead of the test loader** (see TAT-18). OK?
+None.
