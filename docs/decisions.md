@@ -21,6 +21,7 @@ Each entry: date, decision, alternatives considered, reason. Explain-back answer
 | 2026-12-02 | Setup milestone before stage 0: TAT-01 docs and architecture (TAT-02…05), TAT-06 project skeleton | Skeleton inside stage 0 | Stage 0 starts directly with data work |
 | 2026-12-02 | MIT license for the code; datasets not committed and keep their own terms | Apache 2.0 | Simple, widely recognized; no patent concerns for a portfolio. SKAB's GPL v3.0 applies only if its data or code is redistributed, so no SKAB code is copied in |
 | 2026-12-02 | Markdown PRD in `docs/PRD.md` is the master copy | Claude Doc | Work happens in VS Code; one source of truth |
+| 2026-12-02 | Stage 0 dependencies: pandas, numpy | None | Data loading |
 
 ## Explain-back
 
