@@ -1,0 +1,2 @@
+# Frozen split manifests are hashed byte for byte: keep LF line endings on every checkout.
+data/splits/*.json text eol=lf

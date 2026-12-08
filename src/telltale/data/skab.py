@@ -38,7 +38,7 @@ def _resolve_dir(data_dir: Path | None) -> Path:
     return Path(data_dir) if data_dir is not None else SKAB_RAW_DIR
 
 
-def _sort_key(file_id: str) -> tuple[str, int, int, str]:
+def file_sort_key(file_id: str) -> tuple[str, int, int, str]:
     """Sort by folder, then numeric stems by value (2 before 10), then other stems by name."""
     folder, stem = file_id.split("/", 1)
     if stem.isdigit():
@@ -54,7 +54,7 @@ def list_skab_files(data_dir: Path | None = None) -> list[str]:
             f"SKAB data folder not found: {root}. Run scripts/download_skab.py first."
         )
     file_ids = [f"{path.parent.name}/{path.stem}" for path in root.glob("*/*.csv")]
-    return sorted(file_ids, key=_sort_key)
+    return sorted(file_ids, key=file_sort_key)
 
 
 def _validate_columns(columns: pd.Index, file_id: str) -> None:
