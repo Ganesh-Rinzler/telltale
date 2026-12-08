@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from telltale.data.cmapss import load_cmapss
+from telltale.data.cmapss import count_units, load_cmapss
 
 FIXTURES = Path(__file__).parent / "fixtures" / "cmapss"
 
@@ -116,3 +116,22 @@ def test_bad_subset_or_split(subset: str, split: str) -> None:
 def test_missing_file_points_to_download_script(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="download_cmapss.py"):
         load_cmapss("FD001", "train", tmp_path)
+
+
+# --- unit count ---
+
+
+@pytest.mark.parametrize(("split", "expected"), [("train", 3), ("test", 2)])
+def test_count_units(split: str, expected: int) -> None:
+    assert count_units("FD001", split, FIXTURES) == expected
+
+
+def test_count_units_needs_only_the_unit_column(tmp_path: Path) -> None:
+    # No RUL file, and the other columns are not even numbers.
+    _write(tmp_path, "test_FD001.txt", ["1 x y\n", "1 x y\n", "4 x y\n"])
+    assert count_units("FD001", "test", tmp_path) == 2
+
+
+def test_count_units_bad_split() -> None:
+    with pytest.raises(ValueError, match="Unknown"):
+        count_units("FD001", "validation", FIXTURES)

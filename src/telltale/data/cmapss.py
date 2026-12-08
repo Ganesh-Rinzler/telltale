@@ -29,13 +29,13 @@ def _resolve_dir(data_dir: Path | None) -> Path:
     return Path(data_dir) if data_dir is not None else CMAPSS_RAW_DIR
 
 
-def _read_table(path: Path) -> pd.DataFrame:
-    """Read a headerless whitespace-separated file."""
+def _read_table(path: Path, usecols: list[int] | None = None) -> pd.DataFrame:
+    """Read a headerless whitespace-separated file, optionally only some columns."""
     if not path.is_file():
         raise FileNotFoundError(
             f"C-MAPSS file not found: {path}. Run scripts/download_cmapss.py first."
         )
-    return pd.read_csv(path, sep=r"\s+", header=None)
+    return pd.read_csv(path, sep=r"\s+", header=None, usecols=usecols)
 
 
 def _read_cycles(path: Path) -> pd.DataFrame:
@@ -72,14 +72,31 @@ def _read_true_rul(path: Path, units: list[int]) -> pd.Series:
     return pd.Series(values.to_numpy(), index=units)
 
 
-def load_cmapss(
-    subset: str = "FD001", split: str = "train", data_dir: Path | None = None
-) -> pd.DataFrame:
-    """Load one C-MAPSS subset and split with columns unit, cycle, settings, sensors and rul."""
+def _validate_request(subset: str, split: str) -> None:
     if subset not in SUBSETS:
         raise ValueError(f"Unknown subset {subset!r}; expected one of {SUBSETS}.")
     if split not in SPLITS:
         raise ValueError(f"Unknown split {split!r}; expected one of {SPLITS}.")
+
+
+def count_units(subset: str = "FD001", split: str = "train", data_dir: Path | None = None) -> int:
+    """Number of engines in a cycle file, reading only its unit column.
+
+    Use this to size the test set without loading its sensor values or the true RUL file.
+    """
+    _validate_request(subset, split)
+    path = _resolve_dir(data_dir) / f"{split}_{subset}.txt"
+    units = _read_table(path, usecols=[0]).iloc[:, 0]
+    if not pd.api.types.is_integer_dtype(units):
+        raise ValueError(f"{path.name}: column 'unit' must contain whole numbers.")
+    return int(units.nunique())
+
+
+def load_cmapss(
+    subset: str = "FD001", split: str = "train", data_dir: Path | None = None
+) -> pd.DataFrame:
+    """Load one C-MAPSS subset and split with columns unit, cycle, settings, sensors and rul."""
+    _validate_request(subset, split)
     root = _resolve_dir(data_dir)
 
     df = _read_cycles(root / f"{split}_{subset}.txt")
