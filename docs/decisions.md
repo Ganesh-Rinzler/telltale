@@ -1,6 +1,6 @@
 # Decision log
 
-Each entry: date, decision, alternatives considered, reason. Explain-back answers from the learning loop go under the stage they belong to, in Ganesh's own words.
+Each entry: date, decision, alternatives considered, reason. Explain-back answers from the learning loop go under the stage they belong to.
 
 ## Decisions
 
@@ -22,9 +22,32 @@ Each entry: date, decision, alternatives considered, reason. Explain-back answer
 | 2026-12-02 | MIT license for the code; datasets not committed and keep their own terms | Apache 2.0 | Simple, widely recognized; no patent concerns for a portfolio. SKAB's GPL v3.0 applies only if its data or code is redistributed, so no SKAB code is copied in |
 | 2026-12-02 | Markdown PRD in `docs/PRD.md` is the master copy | Claude Doc | Work happens in VS Code; one source of truth |
 | 2026-12-02 | Stage 0 dependencies: pandas, numpy | None | Data loading |
+| 2026-12-03 | Stage 0 dev dependencies: matplotlib, ipykernel | None | Exploration notebooks and plots |
 
 ## Explain-back
 
 ### Stage 0
 
-_(answers go here)_
+#### TAT-14: SKAB loader
+
+1. **Why check the header and convert types explicitly instead of trusting `pd.read_csv`?** `read_csv` accepts whatever it finds: a missing or renamed column, or a number read as text, would only fail later or give wrong results without any error. Checking at load time makes a bad file fail early, with its name and the problem, and every later step can rely on one schema.
+2. **Why fill the anomaly-free file's labels with 0, and why is that not acceptable in general?** The file is the benchmark's recording of normal operation and has no label columns, so 0 states what the file is by definition and gives every file the same schema. In any other file a missing label means "unknown", and filling it with 0 would count possible anomalies as normal in both training and evaluation.
+3. **Why sort `valve1/2` before `valve1/10`, and why does a fixed order matter for a split manifest?** Numeric order is what a reader expects, while plain string order puts 10 before 2. A fixed order means the same files give the same list on every run and machine, so manifests built from it have stable contents, hashes and diffs, and any seeded selection from the list can be repeated.
+
+#### TAT-15: C-MAPSS loader
+
+1. **Why is test RUL computed differently from train RUL?** Training engines run to failure, so the last recorded cycle has RUL 0 and each earlier row is the last cycle minus its own cycle. Test recordings stop before failure, so the true RUL at the last recorded cycle, taken from the RUL file, is added to that difference.
+2. **What does the loader assume about the RUL file, and which mistakes can its checks not catch?** The file has no unit column, so line *i* is assumed to belong to the *i*-th smallest unit number. The checks cover one column, non-negative whole numbers and one line per unit. They cannot catch reordered lines, wrong values, or another file with the same number of lines.
+3. **Why is RUL left uncapped, and why must the cap not be chosen on test data?** The cap is a modelling choice, so the loader returns the plain count and Stage 2 applies a cap where it is needed. Choosing the cap on test data would tune the model to the held-out engines, and the test result would no longer estimate performance on unseen engines.
+
+#### TAT-17: SKAB exploration
+
+1. **Why compute the sensor shift inside each file and then summarise per group?** Normal levels differ widely between files. Pooling rows would mix those differences into both the means and the standard deviation, which can hide a real shift or create a false one.
+2. **Give two reasons a large mean shift may not mean the fault moved that sensor.** The sensor may be drifting with time, so rows from different parts of a recording differ anyway, as temperature and thermocouple do in the example plots. Or the normal standard deviation may be very small, so a physically tiny change looks large when measured in standard deviations.
+3. **What do the differences in normal levels imply for learning "normal" from other files?** A held-out file at an operating level that training did not cover may look anomalous while it is healthy. The split has to cover the operating levels, or the method has to adapt to each file, which raises the question of what it may use from that file.
+
+#### TAT-18: C-MAPSS exploration
+
+1. **Why measure each sensor's trend inside each engine instead of over pooled rows?** Engines start at different levels and live for different lengths of time. Pooling mixes differences between engines with changes during one engine's life, and can hide that a sensor rises in some engines and falls in others.
+2. **What does it mean for modelling that sensors 9 and 14 trend in different directions in different engines?** A single rule such as "higher means closer to failure" does not hold for them, and a pooled average or linear coefficient can partly cancel out. They may still be useful to a model that combines them with other information, which has to be tested on validation engines. The exploration does not show why the direction differs.
+3. **Why does the number of calibration engines matter for split conformal coverage and interval width?** Each engine gives one calibration error, and the interval width is set by a high-ranked one. With few engines, the coverage obtained from one particular calibration set varies a lot, one unusual engine can set the width, and at a 90% target fewer than 9 engines give no finite interval.
