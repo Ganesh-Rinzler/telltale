@@ -1,6 +1,6 @@
 # Telltale — Project Requirements Document
 
-Last updated: 2026-12-02 · Owner: Ganesh
+Last updated: 2026-12-09 · Owner: Ganesh
 
 This file is the master copy of the PRD. Edit it here, in the repo. (An earlier Claude Doc version exists but is no longer maintained.)
 
@@ -73,18 +73,31 @@ Two public datasets from different sensor environments, each with its own loader
 
 | Dataset | What it is | Used for | Split rule |
 | --- | --- | --- | --- |
-| [SKAB](https://github.com/waico/SKAB) (Katser & Kozitsin, 2020) | Water-circulation testbed; 8 sensors (accelerometers, current, pressure, temperature, thermocouple, voltage, flow rate) plus an anomaly label; 35 CSV files, each one experiment with one anomaly (valve closures, shaft imbalance, cavitation, and others) | Stage 1 anomaly detection | By file, never by row. Normal-only files feed training. |
-| [NASA C-MAPSS](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data) (Saxena et al., 2008) | Simulated turbofan run-to-failure data; 21 sensors and 3 operating settings per cycle; four subsets. FD001: 100 train and 100 test engines, one condition, one fault mode. FD004: 248 / 249 engines, six conditions, two fault modes | Stages 2–5 (RUL, uncertainty, explanations, what-if) | By engine unit, never by row or cycle. Validation and calibration engines are carved from the training set. |
+| [SKAB](https://github.com/waico/SKAB) (Katser & Kozitsin, 2020) | Water-circulation testbed; 8 sensors (accelerometers, current, pressure, temperature, thermocouple, voltage, flow rate) plus an anomaly label; 35 CSV files, each one experiment with one anomaly (valve closures, shaft imbalance, cavitation, and others) | Stage 1 anomaly detection | By file, never by row (protocol C, below). The normal-only file is always in training. |
+| [NASA C-MAPSS](https://data.nasa.gov/dataset/cmapss-jet-engine-simulated-data) (Saxena et al., 2008) | Simulated turbofan run-to-failure data; 21 sensors and 3 operating settings per cycle; four subsets. FD001: 100 train and 100 test engines, one condition, one fault mode. FD004: 248 / 249 engines, six conditions, two fault modes | Stages 2–5 (RUL, uncertainty, explanations, what-if) | By engine unit, never by row or cycle. Validation and calibration engines are carved from the training set (FD001 split below). |
 | Synthetic injection | Known anomalies (spike, level shift, drift, noise burst) inserted into clean series at set magnitudes | Stage 1 controlled analysis | Applied to normal data only; reported separately, never as the headline |
 
 **Rules that apply to every dataset**
 
-- Three splits: train, validation, test. No file or engine appears in more than one.
-- Scalers, thresholds and any fitted statistic are fitted on training data only.
-- Test sets are frozen in stage 0 and recorded in a split manifest checked into the repo (`data/splits/`). Nothing is tuned on them.
+- No file or engine appears in more than one split.
+- Training data is for fitting (scalers, models). Validation data is for selection (thresholds, hyperparameters, RUL cap). Test data is for final scoring only. FD001 calibration engines are for conformal calibration only. The one exception is the SKAB standardization window (protocol C).
+- Test sets are frozen in stage 0 and recorded in split manifests checked into the repo (`data/splits/`), with their SHA-256. Nothing is tuned on them.
 - C-MAPSS's official test trajectories stop before failure, and the true RUL is given only for their last cycle. They are the final held-out set; validation comes from training engines.
 - Start with FD001. FD002–FD004 are added only after FD001 meets its exit criterion.
 - SKAB is GPL v3.0 and C-MAPSS is a public NASA dataset; raw data is downloaded by a script, not committed.
+
+**SKAB split (protocol C)**
+
+- Files are assigned to train, validation and test, stratified by folder with a fixed seed: `valve1` 10/3/3, `valve2` 2/1/1, `other` 8/3/3. The `anomaly-free` file is always in train. Assignment uses folder and file id only, never sensor values or labels.
+- Each file is standardized with statistics from its own first 100 rows; no labels are used. Those rows are never scored, for any method. No other statistic may come from a validation or test file. Choosing thresholds on validation files is selection and stays allowed.
+- Rolling and window values computed from a file's current and earlier rows only (never later rows) are model inputs, not fitted statistics. Window lengths and other settings are chosen on validation files. Anything learned once and reused (scalers, model parameters, thresholds) comes from training files, or for thresholds and settings, validation files, never test files.
+- One detector is trained across the training files on standardized data.
+- Limitation: the window length was chosen after exploring all files, including those now in test ([stage 0 findings](stage0-findings.md)).
+
+**FD001 split**
+
+- The 100 training engines are split into 60 fit, 20 validation and 20 calibration, stratified by lifetime: engines are sorted by cycles to failure and cut into 20 bands of 5, and each band gives 3 / 1 / 1 with a fixed seed.
+- The official test set (100 engines) is untouched and is the final test. The manifest records its files by SHA-256.
 
 ## 5. Stages
 
@@ -104,14 +117,18 @@ Six gated stages, about 8–9 weeks. A stage starts only when the previous one m
 - **Purpose:** answer "is something wrong right now?" and build the evaluation harness the rest of the project reuses.
 - **Builds on:** stage 0 splits. **Passes on:** the harness (loaders, metrics, MLflow conventions, CI) to stage 2; the detector and its scores to stage 4.
 - **Methods:**
-    - Baseline: rolling z-score per sensor, max |z| across sensors as the score; a fixed z-score variant (statistics from normal training data) for comparison.
-    - Model: Isolation Forest (Liu, Ting & Zhou, 2008) on windowed multivariate features.
+    - Preprocessing (protocol C, section 4): every file is standardized with statistics from its own first 100 rows, and those rows are never scored, for the baselines and the model alike.
+    - Baseline: rolling z-score per sensor, max |z| across sensors as the score; a fixed z-score variant (statistics from normal training data, after standardization) for comparison.
+    - Model: one Isolation Forest (Liu, Ting & Zhou, 2008) trained across the training files, on windowed multivariate features of the standardized data.
     - Thresholds chosen on validation files only.
     - Later comparison (optional): a small PyTorch autoencoder scored by reconstruction error.
     - Synthetic injection harness for controlled tests.
     - MLflow tracking (local), pytest, GitHub Actions.
 - **Evaluation:** precision, recall and F1, plain and point-adjusted, on held-out files. Point adjustment counts a whole segment as found after one hit, which inflates scores (Kim et al., 2022), so plain F1 is the headline. Synthetic recovery is reported by anomaly type and magnitude, separately.
 - **Exit:** Isolation Forest beats the baseline on plain F1 on held-out real SKAB files.
+- **Carried over from the Stage 0 review:**
+    - Stage 1: add a minimum-spread guard to the 100-row standardization, so a near-constant sensor cannot produce huge values. Set the guard on training and validation files only.
+    - Stage 2: give FD001 test data a final-scoring-only entry point, so no other code path loads it.
 - **Hypotheses:**
     - H1.1 The rolling z-score flags anomaly onsets, then loses them as the window absorbs the new level: low plain recall, and a large gap between plain and point-adjusted F1.
     - H1.2 Isolation Forest wins on plain F1 because it sees changed relationships between sensors.
@@ -142,10 +159,10 @@ $$
 - **Purpose:** answer "how sure are we?" and expose the validated models as a service.
 - **Builds on:** the stage 2 model. **Passes on:** intervals to stages 4 and 5; the API and database to everything after.
 - **Methods:**
-    - Split conformal prediction on a separate set of calibration engines (Vovk et al., 2005; Angelopoulos & Bates, 2021), one prediction per engine so calibration points stay independent.
+    - Split conformal prediction on the 20 FD001 calibration engines frozen in stage 0 (Vovk et al., 2005; Angelopoulos & Bates, 2021), one prediction per engine so calibration points stay independent. These engines are used for nothing else.
     - Alternative: quantile gradient boosting (Koenker & Bassett, 1978) made calibrated with conformalized quantile regression (Romano et al., 2019), giving intervals whose width varies.
     - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing datasets, runs, predictions, intervals and anomaly events.
-- **Evaluation:** empirical coverage at a 90% target (to be confirmed) on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
+- **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
 - **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there.
 - **Hypotheses:**
     - H3.1 Split conformal hits the target overall but gives the same width everywhere; the quantile version gives narrower intervals near failure.
@@ -261,7 +278,6 @@ AWS rules: open the account only when ready to deploy, set a zero-spend budget a
 ### Open questions
 
 - Hardware (RAM, GPU) is unknown; it decides which local LLM is practical in stage 4.
-- Coverage target for stage 3: 90% assumed, to be confirmed.
 - Conformal method: plain split conformal or the quantile version. Decide in stage 3 on validation results.
 - Whether to add the PyTorch autoencoder in stage 1 or defer it.
 - The name Telltale is provisional.

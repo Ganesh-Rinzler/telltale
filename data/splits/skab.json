@@ -1,0 +1,53 @@
+{
+  "dataset": "skab",
+  "version": 1,
+  "seed": 2026,
+  "created": "2026-12-08",
+  "protocol": {
+    "standardization_window_rows": 100,
+    "unscored_prefix_rows": 100
+  },
+  "splits": {
+    "train": [
+      "anomaly-free/anomaly-free",
+      "other/1",
+      "other/2",
+      "other/4",
+      "other/5",
+      "other/6",
+      "other/7",
+      "other/11",
+      "other/14",
+      "valve1/1",
+      "valve1/2",
+      "valve1/3",
+      "valve1/4",
+      "valve1/6",
+      "valve1/7",
+      "valve1/8",
+      "valve1/11",
+      "valve1/12",
+      "valve1/13",
+      "valve2/0",
+      "valve2/3"
+    ],
+    "validation": [
+      "other/8",
+      "other/10",
+      "other/12",
+      "valve1/0",
+      "valve1/9",
+      "valve1/14",
+      "valve2/2"
+    ],
+    "test": [
+      "other/3",
+      "other/9",
+      "other/13",
+      "valve1/5",
+      "valve1/10",
+      "valve1/15",
+      "valve2/1"
+    ]
+  }
+}

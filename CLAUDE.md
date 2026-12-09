@@ -13,6 +13,10 @@ Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAP
 - Claude writes the code, including core logic.
 - Ganesh owns ground truth: split manifests in `data/splits/`, labels, rubrics. He verifies every result and reproduces every reported number.
 
+## Plans
+
+Before writing code for a parent ticket, write the plan to `docs/plans/dd-mm-yyyy_plan_<two-or-three-word-description>.md` (words joined by hyphens, e.g. `02-12-2026_plan_data-download-loaders.md`). Cover: goal, files per sub-ticket, approach, tests, open questions. Wait for Ganesh's OK before coding. If the plan changes, update the file and say what changed. The plan is committed under the parent ticket ID.
+
 ## Learning loop (for every new piece of non-boilerplate code)
 
 1. Before writing it: a short concept brief (what and why, in plain terms).
@@ -27,7 +31,9 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 
 - Never modify files in `data/splits/`. Propose changes; Ganesh makes them.
 - Never use test data for tuning, threshold selection, feature selection, early stopping, the RUL cap or conformal calibration. Do not open or summarize test-set contents to inform modelling choices.
-- Fit scalers, thresholds and any statistic on training data only.
+- Roles of the data. Training files: fitting (scalers, models). Validation files: selection (thresholds, hyperparameters, RUL cap). Test files: final scoring only. FD001 calibration engines: conformal calibration only.
+- Exception (SKAB, protocol C): each file is standardized with statistics from its own first 100 rows; those rows are never scored. No other statistic may come from a validation or test file. Choosing thresholds on validation files, as the PRD states, is selection and stays allowed.
+- Rolling and window values computed from a file's current and earlier rows only (never later rows) are model inputs, not fitted statistics. Window lengths and other settings are chosen on validation files. Anything learned once and reused (scalers, model parameters, thresholds) comes from training files, or for thresholds and settings, validation files, never test files.
 - Split SKAB by file and C-MAPSS by engine unit; never by row or cycle.
 - Every model is compared against its baseline on the same frozen split.
 - Report plain F1 before point-adjusted F1; report interval width with coverage; keep synthetic results separate from real ones.
@@ -51,7 +57,7 @@ scripts/        dataset download scripts
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
-docs/           PRD.md, decisions.md
+docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
 
 Folders for later stages (`services/api/`, `frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
