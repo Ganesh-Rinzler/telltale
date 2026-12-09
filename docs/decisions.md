@@ -31,6 +31,8 @@ Each entry: date, decision, alternatives considered, reason. Explain-back answer
 | 2026-12-08 | Stage 3 coverage target: 90% | 80%; 95% | Confirms the PRD assumption. At 95%, the width from 20 calibration engines would be set by the single largest error |
 | 2026-12-09 | SKAB data version (upstream commit and SHA-256 of each of the 35 CSV files) pinned in a separate committed file, `data/splits/skab_source.json`, whose own hash is in `manifest_hashes.json` | A v2 `skab.json` that carries the hashes | Keeps `skab.json` and its frozen hash unchanged. Cost: two files to keep in step, checked by a test that their file ids are equal |
 
+Answers drafted with Claude's help and reviewed by Ganesh.
+
 ## Explain-back
 
 ### Stage 0
