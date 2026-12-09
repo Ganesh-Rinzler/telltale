@@ -2,7 +2,7 @@
 
 Date: 2026-12-04 · Tickets: TAT-16 to TAT-18
 
-Descriptive results from [00_skab_eda.ipynb](../notebooks/00_skab_eda.ipynb) and [01_cmapss_eda.ipynb](../notebooks/01_cmapss_eda.ipynb). No detector or model was fitted and nothing was scored. The options under [Implications](#implications) are open; Ganesh decides them in TAT-21 and TAT-22.
+Descriptive results from [00_skab_eda.ipynb](../notebooks/00_skab_eda.ipynb) and [01_cmapss_eda.ipynb](../notebooks/01_cmapss_eda.ipynb). No detector or model was fitted and nothing was scored. The options under [Implications](#implications) were decided in TAT-21 and TAT-22 (parent TAT-19).
 
 ## Reproduction status
 
@@ -148,7 +148,7 @@ Groups link columns with `|r|` at or above the level; a group can be a chain.
 
 ## Implications
 
-Options only. Nothing here is chosen.
+Decided in TAT-21 and TAT-22 (parent TAT-19): SKAB protocol C, FD001 60/20/20 by lifetime. See docs/decisions.md and data/splits/.
 
 ### SKAB protocol (TAT-21/TAT-22)
 

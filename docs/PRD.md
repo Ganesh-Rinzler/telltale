@@ -1,6 +1,6 @@
 # Telltale — Project Requirements Document
 
-Last updated: 2026-12-08 · Owner: Ganesh
+Last updated: 2026-12-09 · Owner: Ganesh
 
 This file is the master copy of the PRD. Edit it here, in the repo. (An earlier Claude Doc version exists but is no longer maintained.)
 
@@ -126,6 +126,9 @@ Six gated stages, about 8–9 weeks. A stage starts only when the previous one m
     - MLflow tracking (local), pytest, GitHub Actions.
 - **Evaluation:** precision, recall and F1, plain and point-adjusted, on held-out files. Point adjustment counts a whole segment as found after one hit, which inflates scores (Kim et al., 2022), so plain F1 is the headline. Synthetic recovery is reported by anomaly type and magnitude, separately.
 - **Exit:** Isolation Forest beats the baseline on plain F1 on held-out real SKAB files.
+- **Carried over from the Stage 0 review:**
+    - Stage 1: add a minimum-spread guard to the 100-row standardization, so a near-constant sensor cannot produce huge values. Set the guard on training and validation files only.
+    - Stage 2: give FD001 test data a final-scoring-only entry point, so no other code path loads it.
 - **Hypotheses:**
     - H1.1 The rolling z-score flags anomaly onsets, then loses them as the window absorbs the new level: low plain recall, and a large gap between plain and point-adjusted F1.
     - H1.2 Isolation Forest wins on plain F1 because it sees changed relationships between sensors.
