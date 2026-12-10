@@ -15,5 +15,8 @@ DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = Path(os.environ.get("TELLTALE_RAW_DATA_DIR") or DATA_DIR / "raw")
 SPLITS_DIR: Path = DATA_DIR / "splits"
 
+# Local MLflow store: SQLite database and artifacts, gitignored.
+MLRUNS_DIR: Path = PROJECT_ROOT / "mlruns"
+
 SKAB_RAW_DIR: Path = RAW_DATA_DIR / "skab"
 CMAPSS_RAW_DIR: Path = RAW_DATA_DIR / "cmapss"
