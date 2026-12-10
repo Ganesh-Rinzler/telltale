@@ -128,7 +128,13 @@ Also: if a sensor's fitted floor is 0 (flat in the median training file), `fit_s
 
 `uv run ruff check .`, `uv run ruff format --check .` and `uv run pytest -rs`, output shown.
 
-## Open questions
+## Decisions (Ganesh, 2026-12-10)
+
+- Aggregation: **C** (pooled plain F1 as headline and threshold objective; per-file F1 table as a diagnostic).
+- Floor: **G2, f = 0.1**, fixed before any run.
+- Open questions 1–4: all accepted as proposed (env override for the raw folder, major-tag pinning, full `mlflow`, clean tree required for `final_test=True`).
+
+## Open questions (resolved, kept for the record)
 
 1. **Testing CI conditions locally.** To prove the suite passes without raw data, I would like `config.py` to read an optional `TELLTALE_RAW_DATA_DIR` environment variable (default unchanged), so I can point it at an empty folder and run pytest. Small change to `config.py` inside TAT-25. Alternative: rely on the first CI run only.
 2. **Action pinning.** Pin by major tag (`@v7`, `@v10`) or by full commit SHA (safer against a moved tag, more upkeep). I'd use major tags.
