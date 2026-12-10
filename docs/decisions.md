@@ -30,6 +30,7 @@ Each entry: date, decision, alternatives considered, reason. Explain-back answer
 | 2026-12-08 | Seed 2026 for both manifests, written down before running, one run per dataset, first result kept. Assignments and hashes in [frozen-splits.md](frozen-splits.md) | Trying several seeds and keeping the most even split | Choosing a seed by how the split looks would be selection on the split itself |
 | 2026-12-08 | Stage 3 coverage target: 90% | 80%; 95% | Confirms the PRD assumption. At 95%, the width from 20 calibration engines would be set by the single largest error |
 | 2026-12-09 | SKAB data version (upstream commit and SHA-256 of each of the 35 CSV files) pinned in a separate committed file, `data/splits/skab_source.json`, whose own hash is in `manifest_hashes.json` | A v2 `skab.json` that carries the hashes | Keeps `skab.json` and its frozen hash unchanged. Cost: two files to keep in step, checked by a test that their file ids are equal |
+| 2026-12-10 | Stage 1 dependency: full `mlflow` (3.18.1), local SQLite store at `mlruns/mlflow.db`, artifacts in `mlruns/artifacts/` (gitignored). Every run goes through `tracked_run`, which logs commit, dirty flag, frozen-file hashes and SKAB data version, refuses test-split runs without `final_test=True`, and refuses final-test runs on a dirty tree | `mlflow-skinny` (no UI); plain-file store | Full package gives the `mlflow ui` viewer. MLflow 3.18 refuses the file store unless opted out, and the PRD allows SQLite |
 
 Answers drafted with Claude's help and reviewed by Ganesh.
 
