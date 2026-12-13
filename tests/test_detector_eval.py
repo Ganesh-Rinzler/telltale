@@ -6,6 +6,7 @@ import pytest
 from telltale.anomaly.detector_eval import (
     alarm_rate,
     equals_flag_all,
+    evaluate_at_threshold,
     evaluate_scores,
     f1_gap_to_flag_all,
 )
@@ -57,3 +58,14 @@ def test_point_adjustment_is_reported_per_file():
 
 def test_alarm_rate_by_hand():
     assert alarm_rate(Counts(tp=2, fp=3, fn=1, tn=4)) == pytest.approx(0.5)
+
+
+def test_evaluate_at_threshold_matches_selection_and_never_selects():
+    chosen = evaluate_scores(SCORES, LABELS)
+    same = evaluate_at_threshold(SCORES, LABELS, chosen.threshold)
+    assert same == chosen
+    # A worse fixed threshold is used as given, not replaced by the best one.
+    worse = evaluate_at_threshold(SCORES, LABELS, 0.3)
+    assert worse.threshold == 0.3
+    assert worse.plain.counts == Counts(3, 3, 0, 4)  # alarms: 0.9 0.8 0.7 0.4 0.3 0.3
+    assert worse.plain.pooled.f1 < chosen.plain.pooled.f1

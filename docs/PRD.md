@@ -133,6 +133,7 @@ Six gated stages, about 8–9 weeks. A stage starts only when the previous one m
     - TAT-38: CI fix. The workflow pinned a `setup-uv` tag that does not exist; now pinned to an exact release, with a rule to merge only after CI passes.
     - TAT-39: Evaluation fix. The rolling z-score's best validation threshold flags almost every row; added a flag-every-row reference, average precision, and a new exit criterion.
     - TAT-40: Fixed z-score variant. Listed in the methods but not ticketed; added to test whether the collapse was specific to the rolling window. Reported in every results table, not part of the exit criterion.
+    - TAT-41: Post hoc failure analysis. A print-only script that describes where Isolation Forest fails on the test files, read after the one-time test run; nothing is tuned from it.
 - **Hypotheses:**
     - H1.1 The rolling z-score flags anomaly onsets, then loses them as the window absorbs the new level: low plain recall, and a large gap between plain and point-adjusted F1.
     - H1.2 Isolation Forest wins on plain F1 because it sees changed relationships between sensors.
