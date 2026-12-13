@@ -38,3 +38,12 @@ def read_zscore_config(path: Path) -> ZscoreConfig:
     if not isinstance(data, dict) or set(data) != expected:
         raise ValueError(f"Config keys must be {sorted(expected)}.")
     return ZscoreConfig(**data)
+
+
+def config_differences(chosen: ZscoreConfig, saved: ZscoreConfig) -> list[str]:
+    """Names of the fields whose values differ; empty when the settings are identical."""
+    return [
+        name
+        for name in ZscoreConfig.__dataclass_fields__
+        if getattr(chosen, name) != getattr(saved, name)
+    ]

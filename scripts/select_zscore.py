@@ -4,11 +4,13 @@ Usage:
     uv run python scripts/select_zscore.py [--force]
 
 For each window in WINDOWS: score the validation files, pick the threshold with the best pooled
-plain F1, log one MLflow run (split="validation"), and print the results. The window with the
-best pooled plain F1 wins (ties: the shorter one). The choice goes to configs/zscore.json, which
-is not overwritten without --force. Only training files (std floor) and validation files are
-loaded; there is no code path for the test split. Every number printed is unreproduced until
-you rerun this script yourself.
+plain F1, log one MLflow run (split="validation", eval_version=2), and print the results next to
+the flag-every-row reference, with pooled average precision. The window with the best pooled
+plain F1 wins (ties: the shorter one). If configs/zscore.json does not exist it is written; if it
+exists, nothing is written and the script says whether the chosen settings match it. --force is
+the only way to rewrite it. Only training files (std floor) and validation files are loaded;
+there is no code path for the test split. Every number printed is unreproduced until you rerun
+this script yourself.
 """
 
 from __future__ import annotations
@@ -26,12 +28,20 @@ from telltale.anomaly.preprocess import (
     standardize_file,
 )
 from telltale.anomaly.zscore import ZSCORE_FLOOR
-from telltale.anomaly.zscore_config import ZscoreConfig, write_zscore_config
+from telltale.anomaly.zscore_config import (
+    ZscoreConfig,
+    config_differences,
+    read_zscore_config,
+    write_zscore_config,
+)
 from telltale.anomaly.zscore_select import (
     PreparedFile,
     WindowResult,
+    alarm_rate,
     choose_window,
+    equals_flag_all,
     evaluate_window,
+    f1_gap_to_flag_all,
 )
 from telltale.config import CONFIGS_DIR, SKAB_RAW_DIR, SPLITS_DIR
 from telltale.data.skab import LABEL_COLUMNS, load_skab_file
@@ -65,23 +75,59 @@ def log_window(result: WindowResult, params: dict[str, object], std_floor: pd.Se
                 for file_id, per_file in report.per_file.items()
                 if per_file is not None
             }
+        reference = result.flag_all.pooled
+        metrics |= {
+            "pooled_ap": result.ranking.pooled,
+            "flag_all_precision": reference.precision,
+            "flag_all_recall": reference.recall,
+            "flag_all_f1": reference.f1,
+            "alarm_rate": alarm_rate(result.plain.counts),
+            "f1_gap_to_flag_all": f1_gap_to_flag_all(result),
+        }
+        metrics |= {
+            f"ap.{file_id}": value
+            for file_id, value in result.ranking.per_file.items()
+            if value is not None
+        }
+        metrics |= {
+            f"flag_all_f1.{file_id}": per_file.f1
+            for file_id, per_file in result.flag_all.per_file.items()
+            if per_file is not None
+        }
         run.log_metrics(metrics)
 
 
 def format_result(result: WindowResult) -> list[str]:
-    """Lines for one window: pooled plain and adjusted scores, then the per-file F1 table."""
+    """Lines for one window: pooled scores next to the flag-all reference, AP, per-file table."""
     lines = [
         f"w={result.window:<4} threshold={result.threshold:.4f}",
-        f"  {'':<10}{'precision':>10}{'recall':>10}{'f1':>10}",
+        f"  {'':<12}{'precision':>10}{'recall':>10}{'f1':>10}",
     ]
-    for kind, report in (("plain", result.plain), ("adjusted", result.adjusted)):
-        p = report.pooled
-        lines.append(f"  {kind:<10}{p.precision:>10.3f}{p.recall:>10.3f}{p.f1:>10.3f}")
-    lines.append("  per-file F1 (diagnostic only):")
+    rows = (
+        ("plain", result.plain.pooled),
+        ("adjusted", result.adjusted.pooled),
+        ("flag-all", result.flag_all.pooled),
+    )
+    for name, p in rows:
+        lines.append(f"  {name:<12}{p.precision:>10.3f}{p.recall:>10.3f}{p.f1:>10.3f}")
+    lines.append(f"  pooled average precision: {result.ranking.pooled:.3f}")
+    lines.append(
+        f"  alarm rate at the chosen threshold: {alarm_rate(result.plain.counts):.4f}; "
+        f"plain F1 minus flag-all F1: {f1_gap_to_flag_all(result):+.4f}"
+    )
+    if equals_flag_all(result):
+        lines.append("  The chosen threshold equals flag-every-row: identical pooled counts.")
+    lines.append("  per-file (diagnostic only):")
+    lines.append(f"    {'':<18}{'plain F1':>10}{'adj F1':>9}{'AP':>8}{'flag-all F1':>13}")
     for file_id, plain in result.plain.per_file.items():
         adjusted = result.adjusted.per_file[file_id]
-        if plain is not None and adjusted is not None:
-            lines.append(f"    {file_id:<18} plain {plain.f1:.3f}   adjusted {adjusted.f1:.3f}")
+        average = result.ranking.per_file[file_id]
+        reference = result.flag_all.per_file[file_id]
+        if plain is not None and adjusted is not None and average is not None and reference:
+            lines.append(
+                f"    {file_id:<18}{plain.f1:>10.3f}{adjusted.f1:>9.3f}"
+                f"{average:>8.3f}{reference.f1:>13.3f}"
+            )
     return lines
 
 
@@ -89,10 +135,6 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--force", action="store_true", help="overwrite configs/zscore.json")
     args = parser.parse_args(argv)
-
-    if CONFIG_PATH.exists() and not args.force:
-        print(f"ERROR: {CONFIG_PATH} exists; use --force to replace it.", file=sys.stderr)
-        return 1
 
     manifest_path = SPLITS_DIR / manifest_filename(SKAB)
     manifest = load_manifest(manifest_path, None)
@@ -119,6 +161,7 @@ def main(argv: list[str] | None = None) -> int:
         "n_train_files": len(train),
         "n_validation_files": len(validation),
         "deterministic": "true (no random seed involved)",
+        "eval_version": 2,  # 2: adds flag-all reference and average precision (TAT-39)
     }
     results = []
     for window in WINDOWS:
@@ -138,8 +181,18 @@ def main(argv: list[str] | None = None) -> int:
         selected_on="validation",
         manifest_sha256=manifest_sha256(manifest_path),
     )
-    write_zscore_config(config, CONFIG_PATH, force=args.force)
-    print(f"Chosen: w={best.window}, threshold={best.threshold:.4f} -> {Path(CONFIG_PATH)}")
+    print(f"Chosen: w={best.window}, threshold={best.threshold:.4f}")
+    if CONFIG_PATH.exists() and not args.force:
+        differences = config_differences(config, read_zscore_config(CONFIG_PATH))
+        if differences:
+            print(
+                f"{CONFIG_PATH} NOT rewritten. The chosen settings DIFFER from it in: {differences}"
+            )
+        else:
+            print(f"{CONFIG_PATH} NOT rewritten. The chosen settings match it exactly.")
+    else:
+        write_zscore_config(config, CONFIG_PATH, force=args.force)
+        print(f"Wrote {Path(CONFIG_PATH)}")
     print("All numbers above are UNREPRODUCED until you rerun this script yourself.")
     return 0
 

@@ -6,11 +6,14 @@ import pytest
 from telltale.eval.metrics import (
     Counts,
     as_labels,
+    average_precision,
     confusion_counts,
     file_counts,
+    flag_all,
     point_adjust,
     precision_recall_f1,
     score_files,
+    score_ranking,
     segments,
 )
 
@@ -173,3 +176,142 @@ def test_pool_without_anomalies_raises() -> None:
 def test_no_files_raises() -> None:
     with pytest.raises(ValueError, match="No files"):
         score_files({})
+
+
+# --- flag-every-row reference -----------------------------------------------------------------
+
+# index:       0  1  2  3  4  5  6  7  8  9
+LABELS_10 = [1, 0, 1, 0, 0, 1, 0, 0, 1, 0]  # 4 anomalous rows, share 0.4
+
+
+def test_flag_all_by_hand() -> None:
+    # Every row alarmed: TP 4, FP 6, FN 0, TN 0. Precision 4/10, recall 1, F1 = 2*0.4/1.4 = 4/7.
+    report = flag_all({"a": LABELS_10})
+    assert report.counts == Counts(4, 6, 0, 0)
+    assert report.pooled.precision == pytest.approx(0.4)
+    assert report.pooled.recall == 1.0
+    assert report.pooled.f1 == pytest.approx(4 / 7)
+
+
+def test_flag_all_f1_depends_only_on_the_anomaly_share() -> None:
+    # share p: F1 = 2p / (1 + p). p = 0.2 -> 1/3.
+    labels = [1, 0, 0, 0, 0] * 4
+    assert flag_all({"a": labels}).pooled.f1 == pytest.approx(1 / 3)
+
+
+def test_flag_all_pools_counts_and_reports_each_file() -> None:
+    # File a: 4 of 10 anomalous. File b: 1 of 5. Pooled: TP 5, FP 10, F1 = 10 / 20 = 0.5.
+    report = flag_all({"a": LABELS_10, "b": [0, 0, 1, 0, 0]})
+    assert report.counts == Counts(5, 10, 0, 0)
+    assert report.pooled.f1 == pytest.approx(0.5)
+    assert report.per_file["a"].f1 == pytest.approx(4 / 7)
+    assert report.per_file["b"].f1 == pytest.approx(1 / 3)  # p = 0.2
+
+
+def test_flag_all_file_without_anomalies_only_adds_false_alarms() -> None:
+    report = flag_all({"a": LABELS_10, "quiet": [0, 0, 0]})
+    assert report.per_file["quiet"] is None
+    assert report.counts == Counts(4, 9, 0, 0)
+
+
+def test_flag_all_cannot_be_changed_by_point_adjustment() -> None:
+    # Every row is already flagged, so adjusting adds nothing.
+    plain = score_files({"a": (LABELS_10, [1] * 10)})
+    adjusted = score_files({"a": (LABELS_10, [1] * 10)}, adjusted=True)
+    assert plain.counts == adjusted.counts == flag_all({"a": LABELS_10}).counts
+
+
+def test_flag_all_errors() -> None:
+    with pytest.raises(ValueError, match="No anomalous"):
+        flag_all({"a": [0, 0, 0]})
+    with pytest.raises(ValueError, match="No files"):
+        flag_all({})
+    with pytest.raises(ValueError, match="empty"):
+        flag_all({"a": []})
+
+
+# --- average precision -------------------------------------------------------------------------
+
+PERFECT = [9, 2, 8, 1, 0.5, 7, 0.4, 0.3, 6, 0.2]  # anomalous rows 0, 2, 5, 8 score highest
+REVERSED = [-score for score in PERFECT]  # anomalous rows score lowest
+
+
+def test_ap_perfect_ranking_is_one() -> None:
+    assert average_precision(LABELS_10, PERFECT) == pytest.approx(1.0)
+
+
+def test_ap_reversed_ranking() -> None:
+    # Anomalous rows are ranked 7th, 8th, 9th, 10th: precision 1/7, 2/8, 3/9, 4/10; mean of them.
+    expected = (1 / 7 + 2 / 8 + 3 / 9 + 4 / 10) / 4
+    assert average_precision(LABELS_10, REVERSED) == pytest.approx(expected)
+
+
+def test_ap_constant_score_is_the_anomaly_share() -> None:
+    # All rows tie, so there is one step: precision 4/10 at recall 1.
+    assert average_precision(LABELS_10, [3.0] * 10) == pytest.approx(0.4)
+
+
+def test_ap_interleaved_by_hand() -> None:
+    # Ranked 4, 3, 2, 1 with labels 1, 0, 1, 0: precision 1/1 at the first hit, 2/3 at the second.
+    assert average_precision([1, 0, 1, 0], [4, 3, 2, 1]) == pytest.approx((1 + 2 / 3) / 2)
+
+
+def test_ap_ignores_the_scale_of_the_scores() -> None:
+    scaled = [100 * score + 7 for score in PERFECT]
+    assert average_precision(LABELS_10, scaled) == average_precision(LABELS_10, PERFECT)
+
+
+def test_ap_matches_the_textbook_formula_without_ties() -> None:
+    rng = np.random.default_rng(5)
+    labels = rng.random(200) < 0.3
+    scores = rng.permutation(200).astype(float)  # all distinct
+    order = np.argsort(-scores)
+    hits = labels[order]
+    precision_at_hits = np.cumsum(hits)[hits] / (np.flatnonzero(hits) + 1)
+    assert average_precision(labels, scores) == pytest.approx(precision_at_hits.mean())
+
+
+def test_pooled_ap_differs_from_the_mean_of_per_file_ap() -> None:
+    # File a ranks perfectly (AP 1). File b is [1, 0] scored [1, 2]: its anomaly is ranked 2nd,
+    # so AP = 1/2.
+    files = {
+        "a": ([1, 0], [3.0, 0.0]),
+        "b": ([1, 0], [1.0, 2.0]),
+    }
+    report = score_ranking(files)
+    assert report.per_file == {"a": pytest.approx(1.0), "b": pytest.approx(0.5)}
+    # Pooled, by score: 3 (anomalous), 2 (normal), 1 (anomalous), 0 (normal):
+    # precision 1/1 at the first hit, 2/3 at the second -> (1 + 2/3) / 2 = 5/6.
+    assert report.pooled == pytest.approx(5 / 6)
+    assert report.pooled != pytest.approx(np.mean([1.0, 0.5]))  # mean of per-file AP is 3/4
+
+
+def test_ranking_file_without_anomalies_is_none_but_still_ranks_in_the_pool() -> None:
+    files = {"a": ([1, 0], [1.0, 0.0]), "quiet": ([0, 0], [5.0, 4.0])}
+    report = score_ranking(files)
+    assert report.per_file["quiet"] is None
+    # Quiet rows outrank the anomaly: pooled order 5 (n), 4 (n), 1 (a), 0 (n): AP = 1/3.
+    assert report.pooled == pytest.approx(1 / 3)
+
+
+@pytest.mark.parametrize(
+    ("y_true", "scores", "message"),
+    [
+        ([0, 0, 0], [1.0, 2.0, 3.0], "No anomalous"),
+        ([1, 0], [1.0, np.nan], "finite"),
+        ([1, 0], [1.0, np.inf], "finite"),
+        ([1, 0, 1], [1.0, 2.0], "scores has shape"),
+        ([], [], "empty"),
+        ([1, 2], [1.0, 2.0], "only 0 and 1"),
+    ],
+)
+def test_ap_errors(y_true, scores, message) -> None:
+    with pytest.raises(ValueError, match=message):
+        average_precision(y_true, scores)
+
+
+def test_score_ranking_errors() -> None:
+    with pytest.raises(ValueError, match="No files"):
+        score_ranking({})
+    with pytest.raises(ValueError, match="No anomalous"):
+        score_ranking({"a": ([0, 0], [1.0, 2.0])})
