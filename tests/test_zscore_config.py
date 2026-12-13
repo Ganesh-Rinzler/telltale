@@ -5,7 +5,12 @@ from pathlib import Path
 
 import pytest
 
-from telltale.anomaly.zscore_config import ZscoreConfig, read_zscore_config, write_zscore_config
+from telltale.anomaly.zscore_config import (
+    ZscoreConfig,
+    config_differences,
+    read_zscore_config,
+    write_zscore_config,
+)
 
 CONFIG = ZscoreConfig(
     window=30,
@@ -52,3 +57,12 @@ def test_wrong_keys_raise(tmp_path: Path, change: dict):
     path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(ValueError, match="keys"):
         read_zscore_config(path)
+
+
+def test_identical_settings_have_no_differences():
+    assert config_differences(CONFIG, ZscoreConfig(**CONFIG.__dict__)) == []
+
+
+def test_differences_name_the_changed_fields():
+    other = ZscoreConfig(**{**CONFIG.__dict__, "window": 60, "threshold": 4.5})
+    assert config_differences(other, CONFIG) == ["window", "threshold"]
