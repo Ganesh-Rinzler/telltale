@@ -14,6 +14,7 @@ PROJECT_ROOT: Path = Path(__file__).resolve().parents[2]
 DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = Path(os.environ.get("TELLTALE_RAW_DATA_DIR") or DATA_DIR / "raw")
 SPLITS_DIR: Path = DATA_DIR / "splits"
+CONFIGS_DIR: Path = PROJECT_ROOT / "configs"
 
 # Local MLflow store: SQLite database and artifacts, gitignored.
 MLRUNS_DIR: Path = PROJECT_ROOT / "mlruns"

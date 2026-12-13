@@ -55,7 +55,8 @@ Concept brief first. Prediction before the first run (I will ask for the score a
 - Alarm rule: `score >= threshold`. Candidates: every distinct pooled validation score. One sort and cumulative counts give pooled TP/FP/FN for every candidate in O(n log n); no loop over thresholds with `confusion_counts`. Each file's counts come from its own rows, then are summed, so this equals `score_files(..., adjusted=False)` pooled F1; a test checks that against a brute-force loop on small data.
 - Objective: pooled plain F1 (the decision from TAT-24).
 - Ties between thresholds with identical F1: the larger threshold (fewer alarms). Open question 2.
-- If the best pooled F1 is 0 (no threshold finds anything), the function still returns a choice and the script prints a warning; it does not raise.
+- Changed while coding: a best F1 of 0 cannot happen with a positive in the pool (the lowest candidate alarms every row, so TP = all positives), so the planned warning is dropped. The function raises only if the pool has no anomalous rows.
+- Changed while coding: to keep the script thin and the logic tested, two more `src/` modules were added: `src/telltale/anomaly/zscore_select.py` (`evaluate_window`, `choose_window`) and `src/telltale/anomaly/zscore_config.py` (write/read the config), with `tests/test_zscore_select.py` and `tests/test_zscore_config.py`. `CONFIGS_DIR` added to `config.py`. The optional raw-data end-to-end test was dropped: the script run is that check.
 
 **Script flow** (`uv run python scripts/select_zscore.py`)
 1. Load the frozen SKAB manifest; `window_rows = protocol_window(manifest)`.
