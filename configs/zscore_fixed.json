@@ -1,0 +1,39 @@
+{
+  "mean": {
+    "accelerometer1_rms": 0.3450726194651874,
+    "accelerometer2_rms": -0.156354795592604,
+    "current": 0.010342713185331212,
+    "pressure": 0.01727335750747238,
+    "temperature": -2.5751575901725268,
+    "thermocouple": 5.175071706744949,
+    "voltage": -0.04676881276362643,
+    "volume_flow_rate_rms": 0.4926174675152645
+  },
+  "std": {
+    "accelerometer1_rms": 3.860378224071748,
+    "accelerometer2_rms": 4.199607570887192,
+    "current": 1.0330622623523245,
+    "pressure": 1.0458137874293731,
+    "temperature": 5.905258772457223,
+    "thermocouple": 36.232047362293464,
+    "voltage": 1.0359236204822222,
+    "volume_flow_rate_rms": 4.162203666971866
+  },
+  "zscore_floor": 0.1,
+  "std_floor": {
+    "accelerometer1_rms": 4.073028667014662e-05,
+    "accelerometer2_rms": 9.943316533732596e-05,
+    "current": 0.028493908510982865,
+    "pressure": 0.025495020826945797,
+    "temperature": 0.026035332569608213,
+    "thermocouple": 0.0010156068743526177,
+    "voltage": 1.0666871227257264,
+    "volume_flow_rate_rms": 0.04450182131104303
+  },
+  "floor_fraction": 0.1,
+  "threshold": 1.3304182658173713,
+  "window_rows": 100,
+  "objective": "pooled plain F1",
+  "selected_on": "validation",
+  "manifest_sha256": "03b23c04b4bdc05dddcd4823a3818203bf58de98580f978e2509756aad6cb96f"
+}
