@@ -53,7 +53,8 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ```
 src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/
 tests/          pytest; includes split-overlap and manifest-hash tests
-scripts/        dataset download scripts
+scripts/        dataset download scripts; thin wrappers that run selection and evaluation
+configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
