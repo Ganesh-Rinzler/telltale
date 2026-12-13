@@ -35,19 +35,28 @@ class DetectorResult:
     flag_all: Report  # the flag-every-row reference on the same scored rows
 
 
-def evaluate_scores(
-    scores: Mapping[str, np.ndarray], labels: Mapping[str, np.ndarray]
+def evaluate_at_threshold(
+    scores: Mapping[str, np.ndarray], labels: Mapping[str, np.ndarray], threshold: float
 ) -> DetectorResult:
-    """Choose the threshold and report; scores and labels cover each file's scored rows only."""
-    choice = select_threshold(scores, labels)
-    pairs = {file_id: (labels[file_id], scores[file_id] >= choice.threshold) for file_id in scores}
+    """Report at a given threshold (`score >= threshold` is an alarm); nothing is selected."""
+    if not np.isfinite(threshold):
+        raise ValueError(f"threshold must be finite, got {threshold}.")
+    pairs = {file_id: (labels[file_id], scores[file_id] >= threshold) for file_id in scores}
     return DetectorResult(
-        threshold=choice.threshold,
+        threshold=float(threshold),
         plain=score_files(pairs),
         adjusted=score_files(pairs, adjusted=True),
         ranking=score_ranking({file_id: (labels[file_id], scores[file_id]) for file_id in scores}),
         flag_all=flag_all(labels),
     )
+
+
+def evaluate_scores(
+    scores: Mapping[str, np.ndarray], labels: Mapping[str, np.ndarray]
+) -> DetectorResult:
+    """Choose the threshold and report; scores and labels cover each file's scored rows only."""
+    choice = select_threshold(scores, labels)
+    return evaluate_at_threshold(scores, labels, choice.threshold)
 
 
 def alarm_rate(counts: Counts) -> float:
