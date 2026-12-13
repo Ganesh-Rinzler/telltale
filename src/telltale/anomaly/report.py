@@ -94,3 +94,31 @@ def format_result(result: DetectorResult, title: str) -> list[str]:
                 f"{average:>8.3f}{reference.f1:>13.3f}"
             )
     return lines
+
+
+def format_comparison(results: Mapping[str, DetectorResult]) -> list[str]:
+    """One table of several detectors on the same files, with the flag-every-row reference.
+
+    All results must come from the same scored rows (the reference is taken from the first).
+    """
+    if not results:
+        raise ValueError("No results to compare.")
+    header = (
+        f"  {'':<16}{'precision':>10}{'recall':>8}{'plain F1':>10}"
+        f"{'adj F1':>8}{'AP':>8}{'alarm rate':>12}"
+    )
+    lines = [header]
+    for name, result in results.items():
+        plain = result.plain.pooled
+        lines.append(
+            f"  {name:<16}{plain.precision:>10.3f}{plain.recall:>8.3f}{plain.f1:>10.3f}"
+            f"{result.adjusted.pooled.f1:>8.3f}{result.ranking.pooled:>8.3f}"
+            f"{alarm_rate(result.plain.counts):>12.4f}"
+        )
+    first = next(iter(results.values()))
+    reference = first.flag_all.pooled
+    lines.append(
+        f"  {'flag-all':<16}{reference.precision:>10.3f}{reference.recall:>8.3f}"
+        f"{reference.f1:>10.3f}{'':>8}{'':>8}{1.0:>12.4f}"
+    )
+    return lines

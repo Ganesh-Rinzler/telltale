@@ -45,3 +45,17 @@ def test_metric_names():
     }
     assert expected <= set(metrics)
     assert all(isinstance(value, float) for value in metrics.values())
+
+
+def test_comparison_table_rows_and_reference():
+    from telltale.anomaly.report import format_comparison
+
+    result = evaluate_scores(SCORES, LABELS)
+    text = "\n".join(format_comparison({"model": result, "other": result}))
+    for expected in ("model", "other", "flag-all", "AP", "alarm rate", "0.3000"):
+        assert expected in text
+    assert len(text.splitlines()) == 4  # header, two detectors, flag-all
+    import pytest
+
+    with pytest.raises(ValueError):
+        format_comparison({})
