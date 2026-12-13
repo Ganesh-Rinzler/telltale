@@ -4,7 +4,18 @@ Anomaly detection, remaining-useful-life (RUL) prediction, uncertainty and expla
 
 ## Results
 
-No results yet.
+**Stage 1, anomaly detection on SKAB.** Scored once on the 7 held-out test files (7,017 scored rows, 2,605 anomalous). Plain F1 is the headline. Point-adjusted F1 counts a whole segment as found after one hit and inflates scores, so it is shown beside it.
+
+| Detector | Plain F1 | Point-adjusted F1 | Average precision | Plain precision / recall |
+| --- | --- | --- | --- | --- |
+| Isolation Forest | **0.695** | 0.818 | 0.719 | 0.633 / 0.770 |
+| Rolling z-score (window 30) | 0.541 | 0.542 | 0.385 | 0.371 / 0.997 |
+| Fixed z-score (extra, not in the exit criterion) | 0.594 | 0.695 | 0.667 | 0.475 / 0.795 |
+| Flag every row (reference) | 0.541 | 0.541 | 0.371 | 0.371 / 1.000 |
+
+**Exit criterion: PASS.** Isolation Forest's plain F1 is above the rolling z-score by 0.1536 and above flag-every-row by 0.1533. The rolling z-score alarms on 99.7% of rows, so it is no better than flagging every row (-0.0003). It is a floor, not a working detector.
+
+12 settings were chosen on 7 validation files, and k = 100 is the largest window allowed (the 100-row unscored prefix). Thresholds and settings were fixed before the test run, which happened once. Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md).
 
 ## How it works
 
