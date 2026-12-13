@@ -26,6 +26,12 @@ def test_round_trip(tmp_path: Path):
     assert b"\r" not in path.read_bytes()  # LF endings
 
 
+def test_creates_the_folder_if_missing(tmp_path: Path):
+    path = tmp_path / "configs" / "zscore.json"
+    write_zscore_config(CONFIG, path)
+    assert read_zscore_config(path) == CONFIG
+
+
 def test_refuses_to_overwrite_without_force(tmp_path: Path):
     path = tmp_path / "zscore.json"
     write_zscore_config(CONFIG, path)

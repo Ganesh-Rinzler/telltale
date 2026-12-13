@@ -26,6 +26,7 @@ class ZscoreConfig:
 def write_zscore_config(config: ZscoreConfig, path: Path, force: bool = False) -> None:
     """Write the config as JSON with LF endings; raise FileExistsError if it exists."""
     text = json.dumps(asdict(config), indent=2) + "\n"
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
     with Path(path).open("w" if force else "x", encoding="utf-8", newline="\n") as handle:
         handle.write(text)
 
