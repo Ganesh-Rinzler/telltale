@@ -4,15 +4,9 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from telltale.anomaly.detector_eval import alarm_rate, equals_flag_all, f1_gap_to_flag_all
 from telltale.anomaly.zscore import rolling_zscore_scores
-from telltale.anomaly.zscore_select import (
-    WindowResult,
-    alarm_rate,
-    choose_window,
-    equals_flag_all,
-    evaluate_window,
-    f1_gap_to_flag_all,
-)
+from telltale.anomaly.zscore_select import WindowResult, choose_window, evaluate_window
 from telltale.eval.metrics import Counts, RankingReport, Report, Scores, score_ranking
 
 PREFIX = 100
