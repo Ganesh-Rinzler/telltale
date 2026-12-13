@@ -16,7 +16,7 @@ Baseline before starting (2026-12-10, `d9c0ed4`): `ruff check` clean, `ruff form
 
 **Approach**
 - Triggers: `push` and `pull_request` on branches `dev` and `main`. Pushes to ticket branches do not run CI on their own; the PR into `dev` does.
-- One job on `ubuntu-latest`: `actions/checkout@v7`, `astral-sh/setup-uv@v10` with caching on (keyed on `uv.lock`), then `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest -rs`. Python comes from `.python-version` through uv; no separate setup-python step.
+- One job on `ubuntu-latest`: `actions/checkout@v7`, `astral-sh/setup-uv@v10.4.2` (exact tag; changed from `@v10` in TAT-38, because setup-uv has no floating tag after v7) with caching on (keyed on `uv.lock`), then `uv sync --locked`, `uv run ruff check .`, `uv run ruff format --check .`, `uv run pytest -rs`. Python comes from `.python-version` through uv; no separate setup-python step.
 - `permissions: contents: read`, and a `concurrency` group that cancels an older run on the same branch.
 - Raw data: nothing downloads it in CI. Existing raw-data tests already skip with a reason (`_require_raw`, `test_skab_source.py`); frozen-manifest tests (existence, validity, overlap, hashes) do not depend on raw data and must run. Before handing over, I check this locally by running pytest with the raw folders hidden through an environment override, see open question 1. The `-rs` output in CI then lists each skip and its reason.
 
@@ -137,7 +137,7 @@ Also: if a sensor's fitted floor is 0 (flat in the median training file), `fit_s
 ## Open questions (resolved, kept for the record)
 
 1. **Testing CI conditions locally.** To prove the suite passes without raw data, I would like `config.py` to read an optional `TELLTALE_RAW_DATA_DIR` environment variable (default unchanged), so I can point it at an empty folder and run pytest. Small change to `config.py` inside TAT-25. Alternative: rely on the first CI run only.
-2. **Action pinning.** Pin by major tag (`@v7`, `@v10`) or by full commit SHA (safer against a moved tag, more upkeep). I'd use major tags.
+2. **Action pinning.** Pin by major tag (`@v7`, `@v10`) or by full commit SHA (safer against a moved tag, more upkeep). I'd use major tags. (Outcome: `checkout@v7` works as a major tag; `setup-uv` has none after v7, so it is pinned to `v10.4.2`, TAT-38.)
 3. **MLflow variant and backend.** Full `mlflow` (includes the `mlflow ui` viewer, many dependencies) or `mlflow-skinny` (tracking client only, much lighter, no UI). Recent MLflow releases may deprecate the plain-file store in favour of SQLite; after installing I'll check the installed version, and if the file store is deprecated, use SQLite at `mlruns/mlflow.db` (still under the gitignored folder; the PRD allows either). I'd use full `mlflow` so you can open the UI.
 4. **Final-test runs on a dirty tree.** Should `final_test=True` also require a clean git tree? I'd say yes: a final number should point to a commit that holds the code that made it.
 5. **Aggregation (TAT-26) and floor rule (TAT-27):** the two decisions above. I code neither until you choose.
