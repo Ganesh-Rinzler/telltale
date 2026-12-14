@@ -95,3 +95,34 @@ Answers drafted with Claude's help and reviewed by Ganesh.
 1. **Why should a missing frozen manifest fail instead of skip, while a missing raw-data folder may skip?** A frozen file is part of the repository and every checkout has it, so its absence means something was deleted or never committed. A skip would let the run stay green exactly when the protection is gone. Raw data is deliberately not in the repository, so a fresh clone without it is a normal state. Skipping there says "this check could not run", and the reason names the missing files.
 2. **What does the rebuild test catch that the hash test can't, and the reverse?** The hash only says the file is unchanged since it was frozen. It cannot say the file was ever the right output of the stored seed, protocol and builders. The rebuild test catches a manifest that does not follow from those, and a builder change that would now give a different split. It does not notice a manifest edited together with its own `created` or `seed` values so that the rebuild still agrees, and it cannot run without raw data. The hash notices any change to the bytes, including that one, and always runs.
 3. **Why does the FD001 rebuild take the test-file hashes from `SOURCE.txt` instead of hashing `test_FD001.txt` directly?** The rebuild needs only the training lifetimes and the two recorded hashes. Reading them from `SOURCE.txt` means the rebuild never touches the test files at all. A separate test already checks the test files' bytes against the manifest hash.
+
+
+### Stage 1
+
+#### TAT-26: Metrics
+1. **Why pool counts across files instead of averaging each file's F1?** Pooling adds up all true positives, false positives and false negatives before calculating F1, so every row counts equally; averaging per-file F1 would give small and large files the same weight. Pooling also gives one confusion matrix that can be checked by hand, and never hits a file where F1 is undefined.
+2. **Why show point-adjusted F1 but not use it as the headline?** Point-adjusted F1 credits a whole anomaly segment once any single row in it is flagged, which inflates performance. Plain F1 is the stricter, row-by-row measure.
+
+#### TAT-27: Protocol C preprocessing
+3. **Why standardize each file using its own first 100 rows?** The first 100 rows act as a local baseline for that experiment, removing differences in sensor levels and operating conditions between files without using any later observations.
+4. **What does the spread floor protect against?** It stops very small or zero standard deviations from producing huge or undefined z-scores, which would turn normal small fluctuations into false alarms.
+
+#### TAT-30: Rolling z-score detector
+5. **Why does the rolling window use only earlier rows, never the current one?** So the current observation cannot pull its own baseline toward itself and dilute its score, and so the detector only uses information that would have been available at that moment.
+
+#### TAT-31 and TAT-39: Why the baseline collapsed, flag-all and average precision
+6. **Why did the rolling z-score's best threshold flag almost every row?** The rolling window absorbs a sustained anomaly within one or two rows, so the score is high only at the onset and the remaining ~400 anomalous rows look normal. With most anomalous rows scoring as low as normal ones, the F1-optimal choice was to lower the threshold until nearly everything was flagged.
+7. **Why is "flag every row" a necessary reference?** With anomalies covering about 39% of rows, flagging everything already gives an F1 of about 0.56. A detector has to beat that trivial strategy to show it is detecting anything.
+8. **What does average precision show that F1 doesn't?** F1 measures one chosen threshold; average precision measures how well the scores rank anomalous rows above normal ones across all thresholds.
+
+#### TAT-40: Fixed z-score variant
+9. **Why did the fixed z-score do much better than the rolling one?** The fixed baseline is a stable reference learned from normal training data, so a sustained anomaly stays far from it for its whole length. The rolling baseline adapts to recent values and absorbs a sustained shift within a row or two.
+10. **Why give each training file equal weight in the fit?** Pooling would let long files dominate: the anomaly-free file alone holds about 40% of all normal training rows. Equal weighting lets every experiment count once, whatever its length.
+
+#### TAT-33 and TAT-34: Window features and Isolation Forest
+11. **Why add the deviation feature (value minus window mean)?** It directly measures how far the current value is from its recent baseline. The model cannot work this out itself: each tree splits on one column at a time, so it never subtracts two columns.
+12. **Why keep the settings grid small (12 combinations)?** With only 7 validation files, trying many settings would tune to those files and give an optimistic result. A small grid limits that, saves computation and keeps the choice easy to reproduce and explain.
+13. **Why was test F1 (0.695) below validation F1 (0.734)?** The settings and threshold were chosen to do well on the validation files, so the validation score is slightly optimistic. The test files are unseen experiments, so their score shows how well the model generalizes.
+
+#### TAT-35: Synthetic anomalies
+14. **Why report synthetic results separately, never as the headline?** Injected anomalies are artificial and may not resemble real faults. They show how the detectors respond to controlled cases, but cannot replace evaluation on real, held-out SKAB data.
