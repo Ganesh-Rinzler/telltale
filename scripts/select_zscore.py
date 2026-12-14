@@ -41,14 +41,14 @@ CONFIG_PATH = CONFIGS_DIR / "zscore.json"
 
 
 def log_window(result: WindowResult, params: dict[str, object], std_floor: pd.Series) -> None:
-    """One MLflow run for one window, split=validation."""
+    """One MLflow run for one window, split=validation; logs the hash of the config if it exists."""
     run_params = {
         **params,
         "window": result.window,
         "threshold": result.threshold,
         **{f"std_floor.{sensor}": value for sensor, value in std_floor.items()},
     }
-    log_result(EXPERIMENT, result, run_params)
+    log_result(EXPERIMENT, result, run_params, [CONFIG_PATH] if CONFIG_PATH.exists() else [])
 
 
 def main(argv: list[str] | None = None) -> int:

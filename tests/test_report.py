@@ -2,6 +2,7 @@
 
 import numpy as np
 
+from telltale.anomaly import report
 from telltale.anomaly.detector_eval import evaluate_scores
 from telltale.anomaly.report import format_result, result_metrics
 
@@ -59,3 +60,33 @@ def test_comparison_table_rows_and_reference():
 
     with pytest.raises(ValueError):
         format_comparison({})
+
+
+def test_log_result_passes_config_files_to_the_tracked_run(monkeypatch, tmp_path):
+    seen = {}
+
+    class FakeRun:
+        def log_metrics(self, metrics):
+            seen["metrics"] = metrics
+
+    class FakeContext:
+        def __enter__(self):
+            return FakeRun()
+
+        def __exit__(self, *exc):
+            return False
+
+    def fake_tracked_run(experiment, split, params, **kwargs):
+        seen.update(experiment=experiment, split=split, params=params, **kwargs)
+        return FakeContext()
+
+    monkeypatch.setattr(report, "tracked_run", fake_tracked_run)
+    config = tmp_path / "a.json"
+    result = evaluate_scores(SCORES, LABELS)
+    report.log_result("exp", result, {"k": 1}, [config])
+    assert seen["config_files"] == [config]
+    assert seen["split"] == "validation" and seen["params"] == {"k": 1}
+    assert seen["metrics"] == result_metrics(result)
+
+    report.log_result("exp", result, {"k": 1})
+    assert list(seen["config_files"]) == []
