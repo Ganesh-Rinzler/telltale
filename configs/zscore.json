@@ -1,0 +1,10 @@
+{
+  "window": 30,
+  "threshold": 0.726741130158692,
+  "zscore_floor": 0.1,
+  "floor_fraction": 0.1,
+  "window_rows": 100,
+  "objective": "pooled plain F1",
+  "selected_on": "validation",
+  "manifest_sha256": "03b23c04b4bdc05dddcd4823a3818203bf58de98580f978e2509756aad6cb96f"
+}

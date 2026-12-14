@@ -1,0 +1,30 @@
+{
+  "k": 100,
+  "n_estimators": 100,
+  "max_samples": 1024,
+  "random_state": 2026,
+  "sampling_seed": 2026,
+  "rows_per_file": 296,
+  "contamination": "auto",
+  "max_features": 1.0,
+  "bootstrap": false,
+  "threshold": 0.3861081088025853,
+  "sklearn_version": "1.10.0",
+  "std_floor": {
+    "accelerometer1_rms": 4.073028667014662e-05,
+    "accelerometer2_rms": 9.943316533732596e-05,
+    "current": 0.028493908510982865,
+    "pressure": 0.025495020826945797,
+    "temperature": 0.026035332569608213,
+    "thermocouple": 0.0010156068743526177,
+    "voltage": 1.0666871227257264,
+    "volume_flow_rate_rms": 0.04450182131104303
+  },
+  "floor_fraction": 0.1,
+  "window_rows": 100,
+  "feature_set": "window-v1: raw, mean, std, slope, dev",
+  "fit_rule": "training files; rows with anomaly == 0 among scored rows (row window_rows onward); rows_per_file rows per file drawn without replacement with sampling_seed, files in sorted id order; features computed on the whole file before sampling",
+  "objective": "pooled plain F1",
+  "selected_on": "validation",
+  "manifest_sha256": "03b23c04b4bdc05dddcd4823a3818203bf58de98580f978e2509756aad6cb96f"
+}

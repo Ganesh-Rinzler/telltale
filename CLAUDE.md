@@ -6,7 +6,7 @@ Instructions for Claude Code working in this repo. Read `docs/PRD.md` for the fu
 
 Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAPSS), calibrated uncertainty, explanations and what-if, as one system. Portfolio project; the real product is honest evaluation.
 
-**Current stage: Stage 0 — data audit and frozen splits.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
+**Current stage: Stage 1 — anomaly detection on SKAB.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
 
 ## Roles
 
@@ -53,7 +53,8 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ```
 src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/
 tests/          pytest; includes split-overlap and manifest-hash tests
-scripts/        dataset download scripts
+scripts/        dataset download scripts; thin wrappers that run selection and evaluation
+configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
@@ -88,6 +89,7 @@ uv add <pkg>                # add a dependency (ask first)
 - **Branches:** `main` (stage-complete, reviewed only) ← `dev` (integration) ← parent-ticket branches named `TAT-NN-short-kebab-title`, always created from `dev`.
 - **Ganesh makes every commit.** Never run `git add`, `git commit`, `git push`, `git merge` or switch branches. Work one sub-ticket at a time; when it is done, stop, list the files changed, suggest a commit message, and wait for Ganesh to say "next".
 - **Commit messages:** `TAT-NN: <Short title>: <brief description>`, where TAT-NN is the **sub-ticket** being worked on. Subject ≤ 72 characters, imperative mood ("add", not "added"). Optional body after a blank line explains why. A sub-ticket may have several commits. Example: `TAT-03: Decision log: add decisions table and explain-back section`.
-- **PRs:** into `dev`, titled with the **parent** ticket (`TAT-01: Docs and architecture setup`), description lists `Closes #…` for the parent and each sub-ticket. Merged with a **merge commit** (not squash), so sub-ticket commits stay in history. Never commit or push to `main`.
+- **PRs:** into `dev`, titled with the **parent** ticket (`TAT-01: Docs and architecture setup`), description lists `Closes #…` for the parent and each sub-ticket. Merged with a **merge commit** (not squash), so sub-ticket commits stay in history. Never commit or push to `main`. Merge a PR only after its CI run has passed. If CI did not run, re-run it before merging.
+- **Changes to a stage's plan:** Tickets added to a stage after its plan was set get a decisions.md row (why) and a line in that stage's "Changes during this stage" list in the PRD.
 - **Releases:** `dev` → `main` once per stage after review, as a merge commit `Release stage N: <name>`, tagged `stage-N`. Ganesh does this.
 - Never commit raw data, `mlruns/`, `.venv/` or secrets.
