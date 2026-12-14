@@ -1,2 +1,5 @@
 # Frozen split manifests are hashed byte for byte: keep LF line endings on every checkout.
 data/splits/*.json text eol=lf
+
+# Config files are hashed byte for byte in MLflow runs: keep LF line endings on every checkout.
+configs/*.json text eol=lf

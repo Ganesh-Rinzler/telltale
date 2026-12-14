@@ -56,6 +56,12 @@ from telltale.data.splits import SKAB, load_manifest, manifest_filename, manifes
 
 EXPERIMENT = "skab-iforest"
 CONFIG_PATH = CONFIGS_DIR / "iforest.json"
+# Hashed in every run: this config if it exists, and the two z-score configs it is compared with.
+COMPARED_CONFIGS = [
+    *([CONFIG_PATH] if CONFIG_PATH.exists() else []),
+    CONFIGS_DIR / "zscore.json",
+    CONFIGS_DIR / "zscore_fixed.json",
+]
 FIT_RULE = (
     "training files; rows with anomaly == 0 among scored rows (row window_rows onward); "
     "rows_per_file rows per file drawn without replacement with sampling_seed, files in sorted "
@@ -110,6 +116,7 @@ def main(argv: list[str] | None = None) -> int:
                 "n_fit_rows": fitted.n_rows,
                 "threshold": result.threshold,
             },
+            COMPARED_CONFIGS,
         )
         results.append(result)
         fits[settings] = fitted

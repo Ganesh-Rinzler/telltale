@@ -4,7 +4,7 @@ Where the Isolation Forest fails on the 7 SKAB test files. The numbers in the fi
 
 ## From the saved report
 
-Pooled plain F1 on test is 0.695. On validation the same detector had 0.734 (unreproduced).
+Pooled plain F1 on test is 0.695. On validation the same detector had 0.734 (reproduced by Ganesh on 2026-12-14 by rerunning `scripts/select_iforest.py`, which also confirmed that the chosen settings match `configs/iforest.json`).
 
 Per file, plain F1 of Isolation Forest against flag-every-row:
 

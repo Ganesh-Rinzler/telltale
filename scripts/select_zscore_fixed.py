@@ -83,7 +83,7 @@ def main(argv: list[str] | None = None) -> int:
         **{f"fit_std.{sensor}": value for sensor, value in model.std.items()},
         **{f"std_floor.{sensor}": value for sensor, value in std_floor.items()},
     }
-    log_result(EXPERIMENT, result, params)
+    log_result(EXPERIMENT, result, params, [CONFIG_PATH] if CONFIG_PATH.exists() else [])
     print("\n".join(format_fit(model)), end="\n\n")
     print("\n".join(format_result(result, "fixed")), end="\n\n")
 

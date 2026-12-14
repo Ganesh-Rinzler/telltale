@@ -186,7 +186,10 @@ def main() -> int:
         "n_files": len(kept), "files": ",".join(kept), "window_rows": window_rows,
         "sigma": "fixed z-score fitted normal std", "iforest_k": settings.k,
     }  # fmt: skip
-    with tracked_run(EXPERIMENT, "validation", params) as run:
+    config_files = [
+        CONFIGS_DIR / name for name in ("iforest.json", "zscore.json", "zscore_fixed.json")
+    ]
+    with tracked_run(EXPERIMENT, "validation", params, config_files=config_files) as run:
         run.log_metrics(metrics)
     print("\nAll numbers above are UNREPRODUCED until you rerun this script yourself.")
     return 0

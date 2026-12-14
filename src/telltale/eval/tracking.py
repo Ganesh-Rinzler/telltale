@@ -5,7 +5,8 @@ split name, the final-test rule, and that every frozen file in data/splits/ stil
 SHA-256 recorded in manifest_hashes.json. Every run then carries:
 - tags: git_commit, git_dirty, split, final_test;
 - params: manifest_sha256.<file> for each frozen file, skab_source_commit (the SKAB data
-  version), and the caller's params.
+  version), config_sha256.<file> for each config file the caller passes (the settings the run
+  used or compared against, as they stood when the run started), and the caller's params.
 Metrics are logged by the caller through the yielded handle.
 
 Store: a local SQLite database, mlruns/mlflow.db, with artifacts in mlruns/artifacts/ (both
@@ -17,7 +18,7 @@ from __future__ import annotations
 import json
 import subprocess
 import time
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -32,7 +33,8 @@ from telltale.data.splits import FD001_SPLITS, HASHES_FILENAME, SKAB_SPLITS
 
 TEST_SPLIT = "test"
 KNOWN_SPLITS: frozenset[str] = frozenset(SKAB_SPLITS) | frozenset(FD001_SPLITS)
-_RESERVED_PREFIX = "manifest_sha256."
+_RESERVED_PREFIXES = ("manifest_sha256.", "config_sha256.")
+_CONFIG_PREFIX = "config_sha256."
 _RESERVED_PARAMS = frozenset({"skab_source_commit"})
 
 
@@ -81,10 +83,27 @@ def _check_split(split: str, final_test: bool) -> None:
 
 def _check_params(params: Mapping[str, Any]) -> None:
     clashes = sorted(
-        key for key in params if key in _RESERVED_PARAMS or key.startswith(_RESERVED_PREFIX)
+        key for key in params if key in _RESERVED_PARAMS or key.startswith(_RESERVED_PREFIXES)
     )
     if clashes:
         raise ValueError(f"Params {clashes} are reserved for provenance.")
+
+
+def config_hashes(paths: Sequence[Path]) -> dict[str, str]:
+    """SHA-256 of each config file, keyed config_sha256.<file name>.
+
+    Raises if a file is missing or two files share a name, so a run never records a hash for a
+    config that was not read.
+    """
+    hashes: dict[str, str] = {}
+    for path in map(Path, paths):
+        if not path.is_file():
+            raise FileNotFoundError(f"Config file {path} does not exist.")
+        key = f"{_CONFIG_PREFIX}{path.name}"
+        if key in hashes:
+            raise ValueError(f"Two config files are named {path.name}; hashes are keyed by name.")
+        hashes[key] = sha256_file(path)
+    return hashes
 
 
 def _experiment_id(client: MlflowClient, name: str, store_dir: Path) -> str:
@@ -120,19 +139,21 @@ def tracked_run(
     params: Mapping[str, Any] | None = None,
     *,
     final_test: bool = False,
+    config_files: Sequence[Path] = (),
     store_dir: Path = MLRUNS_DIR,
     splits_dir: Path = SPLITS_DIR,
 ) -> Iterator[TrackedRun]:
     """Open a run with provenance logged; mark it FINISHED, or FAILED if the body raises.
 
     Refuses, before creating any run, if the split is unknown, if split is "test" without
-    final_test=True (or final_test=True with another split), if a frozen file has changed, or
-    if final_test=True and the git tree is dirty.
+    final_test=True (or final_test=True with another split), if a frozen file has changed, if a
+    config file is missing, or if final_test=True and the git tree is dirty.
     """
     params = dict(params or {})
     _check_split(split, final_test)
     _check_params(params)
     hashes = verified_hashes(splits_dir)
+    configs = config_hashes(config_files)
     git = git_state()
     if final_test and git.dirty:
         raise PermissionError("Final-test runs need a clean git tree: commit the code first.")
@@ -148,7 +169,8 @@ def tracked_run(
         "split": split,
         "final_test": str(final_test).lower(),
     }
-    provenance = {f"{_RESERVED_PREFIX}{name}": digest for name, digest in hashes.items()}
+    provenance = {f"manifest_sha256.{name}": digest for name, digest in hashes.items()}
+    provenance.update(configs)
     provenance["skab_source_commit"] = source["commit"]
     client.log_batch(
         run_id,

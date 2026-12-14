@@ -7,7 +7,8 @@ then the per-file table (diagnostic only). log_result writes one MLflow run with
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from telltale.anomaly.detector_eval import (
@@ -56,9 +57,17 @@ def result_metrics(result: DetectorResult) -> dict[str, float]:
     return metrics
 
 
-def log_result(experiment: str, result: DetectorResult, params: Mapping[str, Any]) -> None:
-    """One MLflow run on the validation split with the given params and the result's metrics."""
-    with tracked_run(experiment, "validation", params) as run:
+def log_result(
+    experiment: str,
+    result: DetectorResult,
+    params: Mapping[str, Any],
+    config_files: Sequence[Path] = (),
+) -> None:
+    """One MLflow run on the validation split with the given params and the result's metrics.
+
+    config_files are the configs the run used or compared against; their SHA-256 is logged.
+    """
+    with tracked_run(experiment, "validation", params, config_files=config_files) as run:
         run.log_metrics(result_metrics(result))
 
 
