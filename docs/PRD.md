@@ -134,6 +134,7 @@ Six gated stages, about 8–9 weeks. A stage starts only when the previous one m
     - TAT-39: Evaluation fix. The rolling z-score's best validation threshold flags almost every row; added a flag-every-row reference, average precision, and a new exit criterion.
     - TAT-40: Fixed z-score variant. Listed in the methods but not ticketed; added to test whether the collapse was specific to the rolling window. Reported in every results table, not part of the exit criterion.
     - TAT-41: Post hoc failure analysis. A print-only script that describes where Isolation Forest fails on the test files, read after the one-time test run; nothing is tuned from it.
+    - TAT-42: Stage 1 release fixes, after the review of this stage: README status and wording, reproduction statement, decision-log rows and Stage 1 explain-back, a separate synthetic report (validation files only, not part of the headline), SHA-256 of config files logged by `tracked_run`, and the carry-overs to Stage 2 below. No result changed.
 - **Hypotheses:**
     - H1.1 The rolling z-score flags anomaly onsets, then loses them as the window absorbs the new level: low plain recall, and a large gap between plain and point-adjusted F1.
     - H1.2 Isolation Forest wins on plain F1 because it sees changed relationships between sensors.
@@ -155,6 +156,10 @@ s = \sum_i \begin{cases} e^{-d_i/13} - 1 & d_i < 0 \\ e^{d_i/10} - 1 & d_i \ge 0
 $$
 
 - **Exit:** the model beats both baselines on RMSE and the scoring function on held-out engines.
+- **Carried over from the Stage 1 review:**
+    - Choose hyperparameter grids so the best setting is not at an edge. In Stage 1 the chosen window k = 100 was the largest value the grid allowed. If a Stage 2 selection lands on an edge, widen the grid and rerun the selection on validation engines before any test scoring.
+    - A final-scoring-only entry point for FD001 test data, so no other code path loads it. This is the item already listed under "Carried over from the Stage 0 review" in Stage 1; it is still open.
+    - A trivial baseline in every results table from the start: the constant training-mean RUL, shown as a reference row with each model's difference to it, as flag-every-row is in Stage 1. In Stage 1 the rolling z-score turned out to be no better than the trivial reference, and only that reference made it visible.
 - **Hypotheses:**
     - H2.1 Gradient boosting beats both baselines on both metrics.
     - H2.2 Errors are largest for engines with short observed histories and near the cap.
