@@ -19,7 +19,7 @@ Isolation Forest is not better than flag-every-row on every file: on `other/3` i
 
 Settings were chosen from 12 settings on 7 validation files, and k = 100 is the largest window allowed (the 100-row unscored prefix). Thresholds and settings were fixed before the test run, which happened once.
 
-**Limitation.** The 100-row standardization window was chosen after exploring all files, including those now in the test split ([stage 0 findings](docs/stage0-findings.md), [PRD section 4](docs/PRD.md)). Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md).
+**Limitation.** The 100-row standardization window was chosen after exploring all files, including those now in the test split ([stage 0 findings](docs/stage0-findings.md), [PRD section 4](docs/PRD.md)). Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md). Controlled tests with injected anomalies, on validation files only and not part of the headline: [docs/stage1-synthetic.md](docs/stage1-synthetic.md).
 
 ## How it works
 
