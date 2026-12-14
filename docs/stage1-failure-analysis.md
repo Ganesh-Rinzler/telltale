@@ -1,6 +1,6 @@
 # Stage 1 failure analysis
 
-Where the Isolation Forest fails on the 7 SKAB test files. The numbers in the first section come from the saved report, [reports/stage1_test_results.md](../reports/stage1_test_results.md). The numbers in the second section are **post hoc**: they come from `scripts/posthoc_failure_analysis.py` (TAT-41), read after the one-time test run, and are **unreproduced** until Ganesh reruns that script. Nothing was changed, tuned or re-run because of this analysis.
+Where the Isolation Forest fails on the 7 SKAB test files. The numbers in the first section come from the saved report, [reports/stage1_test_results.md](../reports/stage1_test_results.md). The numbers in the second section are **post hoc**: they come from `scripts/posthoc_failure_analysis.py` (TAT-41), read after the one-time test run, and were **reproduced by Ganesh on 2026-12-14** by rerunning that script (the per-file counts, shifts and false-alarm positions below match its output). Nothing was changed, tuned or re-run because of this analysis.
 
 ## From the saved report
 
@@ -23,14 +23,14 @@ Per file, plain F1 of Isolation Forest against flag-every-row:
 - `other/13` and `valve2/1` only just beat flag-every-row.
 - Pooled, there are more false alarms than misses: 1,162 false positives against 600 false negatives. The alarm rate is 0.4513 while the anomaly share is 0.371.
 
-## Post hoc: where it misses and where it alarms wrongly (unreproduced)
+## Post hoc: where it misses and where it alarms wrongly (reproduced)
 
 Every test file has exactly one anomaly segment, starting at scored row 395–477.
 
 | File | Anomalous rows | Missed (FN) | Recall | False alarms (FP) | Largest shift in the segment, in normal-row std |
 | --- | --- | --- | --- | --- | --- |
 | other/3 | 398 | 272 | 0.32 | 125 | volume flow -3.3 |
-| other/9 | 401 | 2 | 1.00 | 180 | accelerometers about +80 to +90 |
+| other/9 | 401 | 2 | 1.00 | 180 | accelerometers +92 and +82 |
 | other/13 | 265 | 64 | 0.76 | 232 | thermocouple -1.0 |
 | valve1/5 | 403 | 80 | 0.80 | 209 | volume flow -4.1 |
 | valve1/10 | 401 | 78 | 0.81 | 91 | volume flow -4.4, temperature -3.2 |
@@ -41,8 +41,8 @@ Every test file has exactly one anomaly segment, starting at scored row 395–47
 - `valve1/15`, with a flow shift of about -15 std, is caught completely.
 - The valve files with shifts of about -4 std are caught about 70–80% of the time.
 - `other/3` has a volume-flow shift of -3.3 std and nothing else. Its median anomalous score (0.380) is barely above its median normal score (0.367), and the threshold is 0.386, so the two score distributions overlap. This is the worst file.
-- `other/13` has only a -1.0 std thermocouple shift; Stage 0 recorded this file's flow level as unusual (98, with a large spread).
-- `other/9` is caught completely because two accelerometers move by dozens of std. Stage 0 recorded that `other` mixes fault types, so files in this folder differ more than the valve files do.
+- `other/13` has only a -1.0 std thermocouple shift; Stage 0 recorded this file's flow level as unusual (98, with a large spread). Its recall is still 0.76, probably because its normal rows score close to the threshold (median 0.382 against 0.386), so many rows alarm, normal or not; this was not tested. This is the file with the most false alarms (232), not a file the detector separates well.
+- `other/9` is caught almost completely (2 of 401 rows missed) because two accelerometers move by about 80–90 std. Stage 0 recorded that `other` mixes fault types, so files in this folder differ more than the valve files do.
 
 **False alarms outnumber misses and cluster around the segment.**
 - 720 false alarms fall before the segment and 442 after it.
