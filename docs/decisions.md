@@ -126,3 +126,9 @@ Answers drafted with Claude's help and reviewed by Ganesh.
 
 #### TAT-35: Synthetic anomalies
 14. **Why report synthetic results separately, never as the headline?** Injected anomalies are artificial and may not resemble real faults. They show how the detectors respond to controlled cases, but cannot replace evaluation on real, held-out SKAB data.
+
+
+#### TAT-42: Config hashes in tracked_run
+1. **Why log a hash of the config file as well as its values?** The logged values show what settings were used, while the hash identifies the exact config file content that produced the run. This helps detect changes to formatting, comments, or other file content that might not appear in the logged parameters.
+2. **Why must the hash check run before the run is created, not inside the body?** The check must happen before run creation so an invalid or modified config cannot produce a run that looks valid. Checking inside the body would create a run first, potentially leaving behind an incomplete or misleading record if validation fails.
+3. **Why did the CRLF/LF difference matter for the hash but not for the metrics?** CRLF and LF are different byte representations, so they produce different file hashes even when the text is identical. Metrics are calculated from parsed numerical data, where line-ending differences are ignored, so the results remain unchanged.
