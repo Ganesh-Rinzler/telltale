@@ -4,7 +4,7 @@ Anomaly detection, remaining-useful-life (RUL) prediction, uncertainty and expla
 
 ## Results
 
-**Stage 1, anomaly detection on SKAB.** Scored once on the 7 held-out test files (7,017 scored rows, 2,605 anomalous). Plain F1 is the headline. Point-adjusted F1 counts a whole segment as found after one hit and inflates scores, so it is shown beside it.
+**Stage 1, anomaly detection on SKAB.** Scored once on the 7 held-out test files (7,017 scored rows, 2,605 anomalous). These results come from Ganesh's one-time run at commit `79894d7`; the code and configs are unchanged since (the only later code change is the print-only post hoc script `scripts/posthoc_failure_analysis.py`). The run cannot be rerun: the script refuses once the report exists. Plain F1 is the headline. Point-adjusted F1 counts a whole segment as found after one hit and inflates scores, so it is shown beside it.
 
 | Detector | Plain F1 | Point-adjusted F1 | Average precision | Plain precision / recall |
 | --- | --- | --- | --- | --- |
@@ -15,7 +15,11 @@ Anomaly detection, remaining-useful-life (RUL) prediction, uncertainty and expla
 
 **Exit criterion: PASS.** Isolation Forest's plain F1 is above the rolling z-score by 0.1536 and above flag-every-row by 0.1533. The rolling z-score alarms on 99.7% of rows, so it is no better than flagging every row (-0.0003). It is a floor, not a working detector.
 
-12 settings were chosen on 7 validation files, and k = 100 is the largest window allowed (the 100-row unscored prefix). Thresholds and settings were fixed before the test run, which happened once. Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md).
+Isolation Forest is not better than flag-every-row on every file: on `other/3` its plain F1 is 0.388, below flag-every-row's 0.555.
+
+Settings were chosen from 12 settings on 7 validation files, and k = 100 is the largest window allowed (the 100-row unscored prefix). Thresholds and settings were fixed before the test run, which happened once.
+
+**Limitation.** The 100-row standardization window was chosen after exploring all files, including those now in the test split ([stage 0 findings](docs/stage0-findings.md), [PRD section 4](docs/PRD.md)). Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md).
 
 ## How it works
 
@@ -45,7 +49,7 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 ## Project status
 
-Stage 0 (data audit and frozen splits) is complete, pending release. Stage 1 (anomaly detection on SKAB) has not started.
+Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is complete, pending release.
 
 ## License
 
