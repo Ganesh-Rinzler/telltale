@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 
 from telltale.config import CMAPSS_RAW_DIR, SKAB_RAW_DIR, SPLITS_DIR
-from telltale.data import splits
+from telltale.data import cuts, splits
 from telltale.data.cmapss import load_cmapss
 from telltale.data.cmapss_profile import engine_lifetimes
 from telltale.data.skab import list_skab_files
@@ -22,6 +22,7 @@ from telltale.data.skab_source import SOURCE_FILENAME
 HASHED_FILES = (
     splits.manifest_filename(splits.SKAB),
     splits.manifest_filename(splits.FD001),
+    cuts.CUTS_FILENAME,
     SOURCE_FILENAME,
 )
 FROZEN_FILES = (*HASHED_FILES, splits.HASHES_FILENAME)
