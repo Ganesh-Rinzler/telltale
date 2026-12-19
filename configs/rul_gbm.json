@@ -1,0 +1,86 @@
+{
+  "cap": 200,
+  "k": 50,
+  "learning_rate": 0.1,
+  "max_leaf_nodes": 31,
+  "model_params": {
+    "loss": "squared_error",
+    "max_iter": 200,
+    "max_depth": null,
+    "min_samples_leaf": 20,
+    "l2_regularization": 0.0,
+    "max_features": 1.0,
+    "max_bins": 255,
+    "categorical_features": null,
+    "monotonic_cst": null,
+    "interaction_cst": null,
+    "warm_start": false,
+    "early_stopping": false,
+    "random_state": 2026
+  },
+  "sklearn_version": "1.10.0",
+  "feature_set": "rul-window-v1: last, mean, std (ddof 0), slope over the last k cycles of the standardized kept columns; short histories use the cycles that exist; undefined values are 0",
+  "kept_columns": [
+    "setting_1",
+    "setting_2",
+    "sensor_2",
+    "sensor_3",
+    "sensor_4",
+    "sensor_7",
+    "sensor_8",
+    "sensor_9",
+    "sensor_11",
+    "sensor_12",
+    "sensor_13",
+    "sensor_14",
+    "sensor_15",
+    "sensor_17",
+    "sensor_20",
+    "sensor_21"
+  ],
+  "drop_modal_share": 0.95,
+  "fit_rule": "every cycle of every fit engine; window features at k computed per engine; target min(rul, cap); no early stopping; max_iter fixed",
+  "grids_searched": {
+    "step1_caps": [
+      120,
+      130,
+      140,
+      150,
+      160,
+      170,
+      180,
+      200,
+      null
+    ],
+    "step1_ks": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      60
+    ],
+    "step2_learning_rates": [
+      0.05,
+      0.1,
+      0.2
+    ],
+    "step2_max_leaf_nodes": [
+      15,
+      31,
+      63
+    ]
+  },
+  "objective": "validation RMSE, pooled over the frozen cut points, against uncapped true RUL",
+  "selected_on": "validation",
+  "tie_break": "smaller cap, then smaller k, then fewer leaves, then lower learning rate; 1e-9",
+  "manifest_sha256": "7aa5c8822417205ede1dea13e175bac8df8dfd350f3fa7e4103163317b6d52ab",
+  "cuts_sha256": "52f0394163a2c68ba006d9d2518b5d6a3cea220b8db382c28aba98b508f87db5",
+  "baselines_config_sha256": "bb390e9fd85048fc060deecec452587f4e1d03f1c4e73545da0aa027270d9eed",
+  "cut_protocol": {
+    "rule": "stratified_uniform",
+    "min_history": 30,
+    "cuts_per_engine": 5,
+    "seed": 2026
+  }
+}
