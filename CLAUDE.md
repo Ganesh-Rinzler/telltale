@@ -8,6 +8,8 @@ Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAP
 
 **Current stage: Stage 2 — RUL prediction on C-MAPSS FD001.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
 
+Stage 2 closed with exit criterion not met; Stage 3 approved by Ganesh under a recorded waiver (see docs/decisions.md).
+
 ## Roles
 
 - Claude writes the code, including core logic.
