@@ -121,3 +121,9 @@ I will show the final form of both, with the output of the checks, before you ru
 5. **If the run crashes.** Crash before step 3 (refusals, refits, validation check): harmless, rerun after the fix. Crash after the test files are loaded: I do not rerun or patch on my own; you decide, and the decision goes into `decisions.md`. The report is written last, so a crash before it leaves the guard open; the console output of the aborted run is kept. OK?
 6. **MLflow.** Experiment `fd001-final-test`, three runs (one per model, constant included), tagged `final_test=true`. OK?
 7. **Failure analysis scope.** Option A (recommended): only the saved report (per-engine table, bands, shares) plus the validation and training material from Stage 2. Option B: also read test trajectories post hoc, in a print-only script under a new ticket ID from you, labelled post hoc. CLAUDE.md forbids using test contents to inform modelling; B is allowed only as description. Which?
+
+## Changes during coding (2026-12-19)
+
+1. **Selection-time lookup refuses on any number of matches other than one** (your answer to question 1), replacing the "several equal runs accepted" test in the plan. The local MLflow store holds two gradient-boosting runs with the chosen settings (same RMSE): the original selection run and a rerun after `configs/rul_gbm.json` existed. A run matches only if it FINISHED on the validation split, its params equal the chosen settings exactly, every `config_sha256.*` it recorded equals the current file hash, and (gradient boosting only) it recorded both config hashes. That selects the rerun, so exactly one run matches per model. The two baseline runs predate their config and recorded no hash, so they match on experiment and settings alone (one run each). Zero or several matches is a refusal.
+2. `test_points` is named `last_cycle_points`, and `TRUE_RUL_BANDS` is `TRUE_BANDS`, so no name in `src/` trips the TAT-44 scan or pytest collection.
+
