@@ -21,6 +21,39 @@ Settings were chosen from 12 settings on 7 validation files, and k = 100 is the 
 
 **Limitation.** The 100-row standardization window was chosen after exploring all files, including those now in the test split ([stage 0 findings](docs/stage0-findings.md), [PRD section 4](docs/PRD.md)). Source: [reports/stage1_test_results.md](reports/stage1_test_results.md). Where it fails: [docs/stage1-failure-analysis.md](docs/stage1-failure-analysis.md). Controlled tests with injected anomalies, on validation files only and not part of the headline: [docs/stage1-synthetic.md](docs/stage1-synthetic.md).
 
+**Stage 2, RUL prediction on NASA C-MAPSS FD001: exit criterion not met.** Scored once on the 100 official test engines, at the last recorded cycle of each, against the official true RUL (not capped). These results come from Ganesh's one-time run at commit `4ada697`; the run cannot be repeated, because the script refuses once the report exists. The exit criterion was fixed before the run: gradient boosting strictly below both baselines on RMSE and on the NASA score (total over engines, lower is better), compared unrounded. Differences are the model minus the constant reference; negative is better. Gradient boosting's settings (cap 200, k 50; learning rate 0.1, 31 leaves) are from `configs/rul_gbm.json`; the report also shows them.
+
+| Model | RMSE | NASA total | NASA mean | RMSE vs reference | NASA total vs reference | NASA mean vs reference |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Constant (cap 130), reference | 43.59 | 40,208.4 | 402.08 | - | - | - |
+| Linear regression (cap 140) | 23.08 | **2,085.5** | 20.86 | -20.51 | -38,122.9 | -381.23 |
+| Gradient boosting (cap 200, k 50, learning rate 0.1, 31 leaves) | **21.76** | 3,582.9 | 35.83 | -21.82 | -36,625.5 | -366.25 |
+
+**Exit criterion: FAIL.** Gradient boosting is below both baselines on RMSE (-1.315496 against linear regression) but above linear regression on the NASA total (+1497.376502). It is the best of the three on RMSE and not on the NASA score.
+
+**Where it fails** (from the saved report only; diagnostic, nothing was changed after seeing it):
+
+| True RUL | n | Constant RMSE | Linear regression RMSE | Gradient boosting RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| 0 to 30 | 25 | 71.32 | 25.71 | 5.08 |
+| 31 to 60 | 14 | 39.77 | 25.38 | 10.48 |
+| 61 to 100 | 28 | 10.10 | 22.53 | 29.54 |
+| over 100 | 33 | 33.85 | 20.23 | 25.07 |
+
+| Cycles observed | n | Constant RMSE | Linear regression RMSE | Gradient boosting RMSE |
+| --- | ---: | ---: | ---: | ---: |
+| 1 to 60 | 12 | 30.75 | 13.84 | 30.55 |
+| 61 to 100 | 18 | 28.97 | 23.78 | 32.16 |
+| 101 to 150 | 34 | 41.98 | 28.33 | 18.07 |
+| over 150 | 36 | 53.64 | 19.36 | 13.39 |
+
+- Gradient boosting is best near failure (true RUL up to 60) and for engines observed for more than 100 cycles. On engines observed for up to 100 cycles it is worse than linear regression.
+- Its largest errors are late predictions on short histories: unit 67 (71 cycles observed, +74.6), unit 15 (76 cycles, +65.3) and unit 2 (49 cycles, +57.2), where positive means too much life predicted. A late error costs more in the NASA score than an early one.
+- The NASA total is concentrated: the single most costly engine is 48.5% of gradient boosting's total (unit 67), 31.3% of linear regression's (unit 41) and 8.8% of the constant's (unit 34).
+- Hypothesis, not tested here: early in an engine's life the sensors barely move, so the model cannot tell a high RUL from a very high one.
+
+**Limits.** The RUL cap was chosen on uniform validation cuts, which may not match where the test engines stop. Gradient boosting was chosen from 54 settings in step 1 plus 8 in step 2 (counts from the grids in `configs/rul_gbm.json`, `grids_searched`: 9 caps x 6 window lengths, then a 3 x 3 grid with the step-1 winner reused), after two widenings of the grids, so its validation numbers are optimistic. There was one test run on 100 engines, and the margin on RMSE against linear regression is small; no interval was computed. The test set is now spent for Stage 2 decisions. Proceeding to Stage 3 is a recorded waiver, not a pass: see [docs/decisions.md](docs/decisions.md). Source: [reports/stage2_test_results.md](reports/stage2_test_results.md).
+
 ## How it works
 
 The plan, stages, evaluation rules and architecture are in [docs/PRD.md](docs/PRD.md).
@@ -49,7 +82,7 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 ## Project status
 
-Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is complete, pending release.
+Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is complete, pending release. Stage 2 (RUL prediction on C-MAPSS FD001) is complete with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)).
 
 ## License
 

@@ -160,9 +160,17 @@ $$
     - Choose hyperparameter grids so the best setting is not at an edge. In Stage 1 the chosen window k = 100 was the largest value the grid allowed. If a Stage 2 selection lands on an edge, widen the grid and rerun the selection on validation engines before any test scoring.
     - A final-scoring-only entry point for FD001 test data, so no other code path loads it. This is the item already listed under "Carried over from the Stage 0 review" in Stage 1; it is still open.
     - A trivial baseline in every results table from the start: the constant training-mean RUL, shown as a reference row with each model's difference to it, as flag-every-row is in Stage 1. In Stage 1 the rolling z-score turned out to be no better than the trivial reference, and only that reference made it visible.
+- **Changes during this stage** (tickets added after the plan was set; reasons in [decisions.md](decisions.md)):
+    - TAT-54: Stage 2 close-out. Records that the exit criterion was not met and the waiver to proceed to Stage 3, the README results and failure analysis, the lessons below, and the Stage 2 explain-back. Documents only; nothing is retuned.
 - **Hypotheses:**
     - H2.1 Gradient boosting beats both baselines on both metrics.
     - H2.2 Errors are largest for engines with short observed histories and near the cap.
+- **Outcome:** exit criterion not met. Gradient boosting is below both baselines on RMSE but not on the NASA total against linear regression. H2.1 is supported on RMSE, not on NASA total against linear regression; H2.2 is supported (errors largest on short observed histories). Ganesh approved proceeding to Stage 3 on 19 Dec 2026 under a recorded waiver; the criterion is not reworded. See [decisions.md](decisions.md) and `reports/stage2_test_results.md`.
+- **Carried into Stage 3** (lessons, forward-looking; not applied to Stage 2):
+    - Validation cuts should resemble the intended use and be fixed before any test data is considered.
+    - When the scoring metric is asymmetric, selection should guard against large late errors on validation.
+    - Check the RUL cap for plausibility against the training lifetimes, not only against validation RMSE.
+    - The FD001 test set is spent for Stage 2 decisions: any later claim on it must say so.
 
 ### Stage 3 — Uncertainty, API and persistence (week 5)
 
@@ -172,6 +180,8 @@ $$
     - Split conformal prediction on the 20 FD001 calibration engines frozen in stage 0 (Vovk et al., 2005; Angelopoulos & Bates, 2021), one prediction per engine so calibration points stay independent. These engines are used for nothing else.
     - Alternative: quantile gradient boosting (Koenker & Bassett, 1978) made calibrated with conformalized quantile regression (Romano et al., 2019), giving intervals whose width varies.
     - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing datasets, runs, predictions, intervals and anomaly events.
+    - Report intervals with particular attention to short observed histories, where the Stage 2 model's late errors were largest.
+    - Evaluate whether a lower-bound decision rule (acting on the lower end of the interval) reduces late, costly errors, on calibration and validation data only.
 - **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
 - **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there.
 - **Hypotheses:**
