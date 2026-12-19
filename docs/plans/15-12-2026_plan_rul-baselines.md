@@ -23,12 +23,15 @@ The training file holds all 100 engines; engines are separated by unit number fr
 
 New:
 - `src/telltale/rul/baselines.py`: cap grid, targets, the two models, validation points, evaluation, cap choice.
+- `src/telltale/rul/baseline_report.py`: printing the tables and logging the MLflow runs (no selection logic), so the script stays thin. Added during coding; no behaviour change.
 - `src/telltale/rul/baseline_config.py`: the config dataclass, read, write (never overwrites without `force`), differences. Same pattern as `iforest_config.py`.
 - `scripts/select_rul_baselines.py`: thin wrapper (load, select, print, log, write config). Only fit and validation engines are loaded; there is no code path for the test split.
 - `configs/rul_baselines.json`: written by the script run, committed by you. Settings and fitted parameters only, no metrics.
 - `tests/test_rul_baselines.py`, `tests/test_rul_baseline_config.py`.
 
-Unchanged: the harness from TAT-43 (`rul_metrics.py`, `targets.py`, `features.py`, `cuts.py`), `tracking.py`. No new dependency (numpy only).
+Changed: `src/telltale/rul/targets.py` (`cap_rul` accepts `None` for no cap and returns a checked copy; one test added in `tests/test_rul_targets.py`). Added during coding.
+
+Unchanged: the harness from TAT-43 (`rul_metrics.py`, `features.py`, `cuts.py`), `tracking.py`. No new dependency (numpy only).
 
 ## Approach
 

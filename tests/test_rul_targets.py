@@ -26,3 +26,13 @@ def test_bad_cap(cap):
 def test_bad_rul(rul):
     with pytest.raises(ValueError, match="rul"):
         cap_rul(rul, 125)
+
+
+def test_no_cap_returns_a_checked_copy():
+    rul = np.array([10, 200, 400])
+    out = cap_rul(rul, None)
+    assert out.tolist() == [10, 200, 400]
+    out[0] = 0
+    assert rul[0] == 10
+    with pytest.raises(ValueError, match="rul"):
+        cap_rul([1, -1], None)
