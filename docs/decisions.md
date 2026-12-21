@@ -216,3 +216,17 @@ Change and predict:
 Change and predict:
 
 - **Validation only: gradient boosting refit with cap 130 instead of 200: effect on the large late errors on short histories?** With cap 130 the large late errors on short histories shrink: the model can no longer predict more than about 130 cycles left. In exchange, errors on engines with very high true RUL grow (predictions stay too low), so validation RMSE may rise a little while late errors fall.
+
+### Stage 3
+
+Answers as Ganesh gave them in the session, re-wrapped only; the question captions in bold are Claude's.
+
+#### TAT-57: Interval metrics
+
+1. **Why can neither coverage nor mean width be used alone to choose an interval method?** Coverage alone rewards intervals that are too wide (0 to 1,000 cycles covers everything but says nothing); width alone rewards intervals so narrow they keep missing. A useful interval needs both, which is why the interval score combines them, with coverage and width also reported on their own.
+2. **Why report late and early misses separately instead of weighting late misses more in the score?** The interval score is a standard, symmetric scoring rule, so results stay comparable with the literature and method selection isn't tilted by a weighting we invented. Reporting late and early misses separately keeps that standard measure and still makes the costly direction visible. The asymmetry is handled where it belongs, by the lower-bound decision rule.
+3. **Why score against the uncapped true RUL when the models train on capped targets?** The question an interval answers is whether the engine's true remaining life lies inside it, and that truth is uncapped. Scoring against capped truth would turn misses on high-RUL engines into hits and overstate coverage, the same reason Stage 2 scored point predictions against uncapped RUL.
+
+Change and predict (hand-made intervals, not model results):
+
+- **Narrow (width 20, 2 of 10 missed late by 15) against wide (width 60, no misses) at alpha 0.2 instead of 0.1: the scores, the winner and the tie distance?** Narrow 50, wide 60, so narrow now wins; they tie when each miss is 20 cycles outside. A larger alpha (lower confidence) penalizes misses less, so narrower intervals are tolerated.
