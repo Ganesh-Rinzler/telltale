@@ -106,13 +106,10 @@ def _number(value: float | None, spec: str) -> str:
     return "-" if value is None else format(value, spec)
 
 
-def format_report(
-    header: Sequence[str],
-    estimates: Mapping[str, ArrayLike],
-    true: ArrayLike,
-    observed: ArrayLike,
-) -> str:
-    """The whole report as Markdown. No date or commit, so a rerun gives the same text."""
+def format_tables(
+    estimates: Mapping[str, ArrayLike], true: ArrayLike, observed: ArrayLike
+) -> list[str]:
+    """The two rules' tables and definitions, as Markdown lines (no title)."""
     tables = {rule: breakdown(e, true, observed) for rule, e in estimates.items()}
     errors = [
         "| points | rule | n | RMSE | NASA total | NASA mean | top point share of NASA total |",
@@ -138,26 +135,38 @@ def format_report(
                 f"| {_number(m.late_max, '.1f')} | {m.n_early} | {_number(m.wasted_mean, '.1f')} |"
             )
     above = int((np.asarray(estimates[BOUND], float) > np.asarray(estimates[POINT], float)).sum())
+    return [
+        "## Errors",
+        "",
+        *errors,
+        "",
+        "## Late and early",
+        "",
+        *timing,
+        "",
+        f"Points where the lower bound is above the point prediction: {above}.",
+        "",
+        "Late: estimate above the true RUL. Early: estimate below it; wasted life is truth "
+        "minus estimate, averaged over the early points only. Sizes are in cycles. Scored "
+        "against the uncapped true RUL.",
+        "",
+    ]
+
+
+def format_report(
+    header: Sequence[str],
+    estimates: Mapping[str, ArrayLike],
+    true: ArrayLike,
+    observed: ArrayLike,
+) -> str:
+    """The validation report as Markdown. No date or commit, so a rerun gives the same text."""
     return "\n".join(
         [
             "# Stage 3: lower-bound decision rule, VALIDATION cuts",
             "",
             *header,
             "",
-            "## Errors",
-            "",
-            *errors,
-            "",
-            "## Late and early",
-            "",
-            *timing,
-            "",
-            f"Points where the lower bound is above the point prediction: {above}.",
-            "",
-            "Late: estimate above the true RUL. Early: estimate below it; wasted life is truth "
-            "minus estimate, averaged over the early points only. Sizes are in cycles. Scored "
-            "against the uncapped true RUL.",
-            "",
+            *format_tables(estimates, true, observed),
         ]
     )
 
