@@ -82,7 +82,7 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 ## Project status
 
-Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is complete, pending release. Stage 2 (RUL prediction on C-MAPSS FD001) is complete with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)).
+Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)).
 
 ## License
 

@@ -1,6 +1,6 @@
-"""Tests for the frozen validation cut points: synthetic builders and checks, then the real file.
+"""Tests for the frozen validation and calibration cuts: synthetic checks, then the real files.
 
-The real-file checks at the end FAIL (not skip) if cmapss_fd001_cuts.json or its hash is missing;
+The real-file checks at the end FAIL (not skip) if a cuts file or its hash is missing;
 only the rebuild check needs the downloaded training data and skips without it.
 """
 
@@ -203,6 +203,48 @@ def test_without_lifetimes_the_range_check_is_skipped() -> None:
         cuts.validate_cuts(doc, manifest, _lifetimes())
 
 
+# --- calibration: one cut per engine ---
+
+
+def _calibration_doc(seed: int = 5) -> cuts.CutsFile:
+    return cuts.build_cuts(
+        _manifest()["splits"]["calibration"],
+        _lifetimes(),
+        seed,
+        CREATED,
+        MANIFEST_HASH,
+        split="calibration",
+        cuts_per_engine=cuts.CALIBRATION_CUTS_PER_ENGINE,
+    )
+
+
+def test_calibration_has_one_cut_per_calibration_engine() -> None:
+    manifest, doc, lifetimes = _manifest(), _calibration_doc(), _lifetimes()
+    assert cuts.validate_cuts(doc, manifest, lifetimes, MANIFEST_HASH) == "calibration"
+    points = cuts.cut_points(doc)
+    assert sorted(points) == manifest["splits"]["calibration"]
+    for unit, values in points.items():
+        assert len(values) == 1 and 30 <= values[0] <= lifetimes[unit]
+        # One stratum: the draw is uniform on the whole of min_history..lifetime.
+        assert values[0] == cuts.draw_cycle(5, unit, 0, 30, lifetimes[unit])
+
+
+@pytest.mark.parametrize("other", ["fit", "validation"])
+def test_calibration_never_accepts_another_split(other: str) -> None:
+    manifest, doc = _manifest(), _calibration_doc()
+    doc["cuts"]["calibration"][str(manifest["splits"][other][0])] = [40]
+    with pytest.raises(ValueError, match="Not in that split"):
+        cuts.validate_cuts(doc, manifest)
+
+
+def test_calibration_rejects_two_cuts_for_an_engine() -> None:
+    doc = _calibration_doc()
+    unit = next(iter(doc["cuts"]["calibration"]))
+    doc["cuts"]["calibration"][unit] = [40, 60]
+    with pytest.raises(ValueError, match="expected 1 cuts"):
+        cuts.validate_cuts(doc, _manifest())
+
+
 # --- writing ---
 
 
@@ -285,7 +327,30 @@ def test_script_refuses_a_manifest_that_differs_from_its_recorded_hash(
     assert not (script.SPLITS_DIR / "cmapss_fd001_cuts.json").exists()
 
 
-# --- the real, frozen file (read-only) ---
+def test_script_writes_calibration_cuts_without_touching_validation(
+    script: ModuleType, capsys: pytest.CaptureFixture[str]
+) -> None:
+    validation = script.SPLITS_DIR / cuts.CUTS_FILENAME
+    path = script.SPLITS_DIR / cuts.CALIBRATION_CUTS_FILENAME
+    assert script.main(["--seed", "11"]) == 0
+    validation_bytes = validation.read_bytes()
+    capsys.readouterr()
+
+    assert script.main(["--seed", "11", "--split", "calibration"]) == 0
+    before = path.read_bytes()
+    out = capsys.readouterr().out
+    assert hashlib.sha256(before).hexdigest() in out and "engines 20, cuts 20" in out
+    assert list(json.loads(before)["cuts"]) == ["calibration"]
+    assert json.loads(before)["protocol"]["cuts_per_engine"] == 1
+    assert validation.read_bytes() == validation_bytes
+
+    assert script.main(["--seed", "12", "--split", "calibration"]) == 1
+    captured = capsys.readouterr()
+    assert "already exists" in captured.err and captured.out == ""
+    assert path.read_bytes() == before
+
+
+# --- the real, frozen files (read-only) ---
 
 
 def _real_manifest() -> splits.Manifest:
@@ -336,6 +401,55 @@ def test_real_cuts_rebuild_from_seed_and_training_lifetimes() -> None:
         doc["seed"],
         date.fromisoformat(doc["created"]),
         doc["manifest_sha256"],
+    )
+    assert rebuilt == doc
+    cuts.validate_cuts(doc, manifest, lifetimes)
+
+
+# --- the real calibration file (read-only) ---
+
+
+def _real_calibration_path() -> Path:
+    path = SPLITS_DIR / cuts.CALIBRATION_CUTS_FILENAME
+    assert path.exists(), (
+        f"frozen file {path.name} is missing: run scripts/make_cuts.py --split calibration"
+    )
+    return path
+
+
+def test_real_calibration_cuts_are_one_per_calibration_engine() -> None:
+    manifest = _real_manifest()
+    doc = cuts.load_cuts(
+        _real_calibration_path(),
+        manifest,
+        manifest_sha256=_recorded_hashes()["cmapss_fd001.json"],
+    )
+    assert list(doc["cuts"]) == ["calibration"]
+    assert sorted(cuts.cut_points(doc)) == manifest["splits"]["calibration"]
+    assert doc["seed"] == 2026
+    assert doc["protocol"] == {
+        "rule": "stratified_uniform",
+        "min_history": 30,
+        "cuts_per_engine": 1,
+    }
+
+
+def test_real_calibration_cuts_rebuild_from_seed_and_training_lifetimes() -> None:
+    path = _real_calibration_path()
+    if not (CMAPSS_RAW_DIR / "train_FD001.txt").exists():
+        pytest.skip("raw data for cmapss_fd001 is not downloaded (train_FD001.txt missing)")
+    manifest = _real_manifest()
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    train = load_cmapss("FD001", "train", CMAPSS_RAW_DIR)  # training file only
+    lifetimes = {int(unit): int(life) for unit, life in engine_lifetimes(train).items()}
+    rebuilt = cuts.build_cuts(
+        manifest["splits"]["calibration"],
+        lifetimes,
+        doc["seed"],
+        date.fromisoformat(doc["created"]),
+        doc["manifest_sha256"],
+        split="calibration",
+        cuts_per_engine=cuts.CALIBRATION_CUTS_PER_ENGINE,
     )
     assert rebuilt == doc
     cuts.validate_cuts(doc, manifest, lifetimes)

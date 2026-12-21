@@ -55,6 +55,11 @@ Each entry: date, decision, alternatives considered, reason. Explain-back answer
 | 2026-12-19 | Lesson for later stages (not applied to Stage 2): validation cuts should resemble the intended use and be fixed before any test data is considered | Uniform cuts from a minimum history, as used in Stage 2 | The Stage 2 cap and window were chosen on uniform validation cuts, which may not match where the test engines stop. A later stage that scores a different way of truncating should choose its validation cuts to match that use, and freeze them first |
 | 2026-12-19 | Lesson for later stages (not applied to Stage 2): when the scoring metric is asymmetric, selection should guard against large late errors on validation | Choose only on pooled RMSE, as Stage 2 did | Pooled RMSE does not see that a late prediction costs more than an early one, and the NASA score is dominated by a few large late errors. A selection rule or a reported check on validation should look at them before any test run |
 | 2026-12-19 | Lesson for later stages (not applied to Stage 2): check the RUL cap for plausibility against the training lifetimes, not only against validation RMSE | Take the cap with the lowest validation RMSE | The chosen cap came from a grid widened twice until no edge was left, and it is a design choice that depends on the validation cuts. Whether it is plausible given the observed lifetimes is a separate check from whether it scores best |
+| 2026-12-21 | Stage 3 coverage on held-out data is measured once, on the official FD001 test set, as a disclosed second use (point metrics were reported in Stage 2). Nothing in Stage 3 is chosen with it; validation coverage is reported beside it | Report validation coverage only; carve a new held-out set from the training engines | The exit criterion asks for coverage on held-out data. The training engines are all assigned to fit, validation or calibration, so the test set is the only held-out set left. It has been seen once, so every claim on it says so |
+| 2026-12-21 | Calibration cut points: one per calibration engine, stratified uniform with minimum history 30 (the validation rule), seed 2026, frozen in a new hashed file. Limitation stated up front: how the test recordings were truncated is unknown, so the conformal coverage guarantee is not guaranteed to carry over to the test engines | Several cuts per engine, as for validation; a cut rule meant to resemble the test truncation | One point per engine keeps the calibration points independent, which conformal prediction relies on. The same rule as validation needs no new choice, and no rule can be matched to the test truncation without looking at test data |
+| 2026-12-21 | Interval methods: split conformal (reference) and conformalized quantile regression (candidate), chosen on validation by interval score, with coverage required near 90%. The threshold for "near" is fixed in the TAT-59 plan, before any interval is computed | Split conformal only; choose by width or by coverage alone | Split conformal gives one width everywhere; the quantile version can vary it. Coverage alone can be met with wide intervals and width alone by missing often, while the interval score counts both |
+| 2026-12-21 | Stage 3 dependencies approved for TAT-66 only: fastapi, uvicorn, sqlalchemy, psycopg; Docker Desktop for local PostgreSQL | Add them at the start of the stage | Each dependency is added by the ticket that uses it |
+| 2026-12-21 | PR #76 was merged into `main` instead of `dev`; treated as the Stage 2 release (tag `stage-2`); `dev` synced afterwards | Revert the merge and redo it through `dev` | The content is what the Stage 2 release would have held, and rewriting `main` would change published history |
 
 Answers drafted with Claude's help and reviewed by Ganesh.
 
@@ -211,3 +216,27 @@ Change and predict:
 Change and predict:
 
 - **Validation only: gradient boosting refit with cap 130 instead of 200: effect on the large late errors on short histories?** With cap 130 the large late errors on short histories shrink: the model can no longer predict more than about 130 cycles left. In exchange, errors on engines with very high true RUL grow (predictions stay too low), so validation RMSE may rise a little while late errors fall.
+
+### Stage 3
+
+Answers as Ganesh gave them in the session, re-wrapped only; the question captions in bold are Claude's.
+
+#### TAT-57: Interval metrics
+
+1. **Why can neither coverage nor mean width be used alone to choose an interval method?** Coverage alone rewards intervals that are too wide (0 to 1,000 cycles covers everything but says nothing); width alone rewards intervals so narrow they keep missing. A useful interval needs both, which is why the interval score combines them, with coverage and width also reported on their own.
+2. **Why report late and early misses separately instead of weighting late misses more in the score?** The interval score is a standard, symmetric scoring rule, so results stay comparable with the literature and method selection isn't tilted by a weighting we invented. Reporting late and early misses separately keeps that standard measure and still makes the costly direction visible. The asymmetry is handled where it belongs, by the lower-bound decision rule.
+3. **Why score against the uncapped true RUL when the models train on capped targets?** The question an interval answers is whether the engine's true remaining life lies inside it, and that truth is uncapped. Scoring against capped truth would turn misses on high-RUL engines into hits and overstate coverage, the same reason Stage 2 scored point predictions against uncapped RUL.
+
+Change and predict (hand-made intervals, not model results):
+
+- **Narrow (width 20, 2 of 10 missed late by 15) against wide (width 60, no misses) at alpha 0.2 instead of 0.1: the scores, the winner and the tie distance?** Narrow 50, wide 60, so narrow now wins; they tie when each miss is 20 cycles outside. A larger alpha (lower confidence) penalizes misses less, so narrower intervals are tolerated.
+
+#### TAT-58: Frozen calibration cut points
+
+1. **Why does a calibration engine get one cut when a validation engine gets five?** Conformal's guarantee needs calibration points that behave like independent draws. Five cuts from one engine are strongly correlated, give that engine five votes and break the guarantee. Validation needs no such guarantee: it is for choosing between settings, and more (even correlated) points make that choice less noisy.
+2. **Why freeze the calibration cuts before any interval is computed, and keep the first draw?** If intervals were computed first, the calibration draw could be repeated until the intervals looked good. That would choose calibration data by its results, the same mistake as re-rolling a seed. Freezing the cuts and keeping the first draw rules that out, so the coverage numbers mean what they claim.
+3. **With only 2 calibration points at true RUL 30 or less, what can be said about coverage near failure?** Almost nothing. With 2 points, coverage near failure can only come out as 0%, 50% or 100%, pure noise. The width is set mostly by the larger errors far from failure, so intervals near failure are probably wider than needed, but that's untested. Near-failure coverage is reported as a limitation, and the test-set band breakdown in TAT-65 will give more points there.
+
+Change and predict (arithmetic on the conformal rank, nothing run):
+
+- **Which error sets the 90% half-width with 20 calibration engines, and what happens with 8?** k = ceil(21 x 0.9) = 19, so the 19th smallest of 20 errors, the second largest. With 8 engines k = ceil(9 x 0.9) = 9, larger than 8, so there is no finite interval: split conformal would return an infinitely wide one. At least 9 calibration points are needed for a 90% interval.
