@@ -54,6 +54,19 @@ Settings were chosen from 12 settings on 7 validation files, and k = 100 is the 
 
 **Limits.** The RUL cap was chosen on uniform validation cuts, which may not match where the test engines stop. Gradient boosting was chosen from 54 settings in step 1 plus 8 in step 2 (counts from the grids in `configs/rul_gbm.json`, `grids_searched`: 9 caps x 6 window lengths, then a 3 x 3 grid with the step-1 winner reused), after two widenings of the grids, so its validation numbers are optimistic. There was one test run on 100 engines, and the margin on RMSE against linear regression is small; no interval was computed. The test set is now spent for Stage 2 decisions. Proceeding to Stage 3 is a recorded waiver, not a pass: see [docs/decisions.md](docs/decisions.md). Source: [reports/stage2_test_results.md](reports/stage2_test_results.md).
 
+**Stage 3, 90% prediction intervals on FD001 (second use of the test set): exit criterion PASS, on its upper edge.** Scored once on the 100 official test engines, from Ganesh's one-time run at commit `a0abc88`. The rule was fixed before the run: coverage of the chosen intervals (conformalized quantile regression, CQR) between 0.80 and 0.97 inclusive. They covered 97 of 100, so one more covered engine would have been a FAIL.
+
+| Intervals (second use of the test set) | Coverage | Mean width (cycles) | Interval score | Late / early misses |
+| --- | ---: | ---: | ---: | ---: |
+| CQR (chosen) | 97.0% | 82.78 | 90.00 | 2 / 1 |
+| Split conformal (reference) | 97.0% | 103.76 | 108.90 | 3 / 0 |
+
+Both methods cover well above the 90% target on this second use of the test set, so the intervals are wider than that target needs.
+
+Lower-bound rule (second use of the test set; report only, no verdict): acting on the CQR lower bound instead of the point prediction cut late engines from 71 to 2 and the largest late error from 74.6 to 19.8 cycles. Mean wasted life when early rose from 10.4 cycles (29 engines) to 27.3 (98 engines).
+
+**Limits (second use of the test set).** The point model's test errors were already known from Stage 2, and the verdict rule was written after seeing that result; only the CQR intervals and the lower-bound rule were new. The calibration cuts may not resemble where the test recordings stop, so the conformal guarantee may not apply. A valid 90% method would fail this band about 21% of the time (simulation on assumptions, not a result). Source: [reports/stage3_test_coverage.md](reports/stage3_test_coverage.md).
+
 ## How it works
 
 The plan, stages, evaluation rules and architecture are in [docs/PRD.md](docs/PRD.md).
