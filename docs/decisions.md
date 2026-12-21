@@ -230,3 +230,13 @@ Answers as Ganesh gave them in the session, re-wrapped only; the question captio
 Change and predict (hand-made intervals, not model results):
 
 - **Narrow (width 20, 2 of 10 missed late by 15) against wide (width 60, no misses) at alpha 0.2 instead of 0.1: the scores, the winner and the tie distance?** Narrow 50, wide 60, so narrow now wins; they tie when each miss is 20 cycles outside. A larger alpha (lower confidence) penalizes misses less, so narrower intervals are tolerated.
+
+#### TAT-58: Frozen calibration cut points
+
+1. **Why does a calibration engine get one cut when a validation engine gets five?** Conformal's guarantee needs calibration points that behave like independent draws. Five cuts from one engine are strongly correlated, give that engine five votes and break the guarantee. Validation needs no such guarantee: it is for choosing between settings, and more (even correlated) points make that choice less noisy.
+2. **Why freeze the calibration cuts before any interval is computed, and keep the first draw?** If intervals were computed first, the calibration draw could be repeated until the intervals looked good. That would choose calibration data by its results, the same mistake as re-rolling a seed. Freezing the cuts and keeping the first draw rules that out, so the coverage numbers mean what they claim.
+3. **With only 2 calibration points at true RUL 30 or less, what can be said about coverage near failure?** Almost nothing. With 2 points, coverage near failure can only come out as 0%, 50% or 100%, pure noise. The width is set mostly by the larger errors far from failure, so intervals near failure are probably wider than needed, but that's untested. Near-failure coverage is reported as a limitation, and the test-set band breakdown in TAT-65 will give more points there.
+
+Change and predict (arithmetic on the conformal rank, nothing run):
+
+- **Which error sets the 90% half-width with 20 calibration engines, and what happens with 8?** k = ceil(21 x 0.9) = 19, so the 19th smallest of 20 errors, the second largest. With 8 engines k = ceil(9 x 0.9) = 9, larger than 8, so there is no finite interval: split conformal would return an infinitely wide one. At least 9 calibration points are needed for a 90% interval.

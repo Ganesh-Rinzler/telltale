@@ -23,6 +23,7 @@ HASHED_FILES = (
     splits.manifest_filename(splits.SKAB),
     splits.manifest_filename(splits.FD001),
     cuts.CUTS_FILENAME,
+    cuts.CALIBRATION_CUTS_FILENAME,
     SOURCE_FILENAME,
 )
 FROZEN_FILES = (*HASHED_FILES, splits.HASHES_FILENAME)
