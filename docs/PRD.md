@@ -1,6 +1,6 @@
 # Telltale — Project Requirements Document
 
-Last updated: 2026-12-09 · Owner: Ganesh
+Last updated: 2026-12-21 · Owner: Ganesh
 
 This file is the master copy of the PRD. Edit it here, in the repo. (An earlier Claude Doc version exists but is no longer maintained.)
 
@@ -182,7 +182,7 @@ $$
     - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing datasets, runs, predictions, intervals and anomaly events.
     - Report intervals with particular attention to short observed histories, where the Stage 2 model's late errors were largest.
     - Evaluate whether a lower-bound decision rule (acting on the lower end of the interval) reduces late, costly errors, on calibration and validation data only.
-- **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
+- **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band. Held-out coverage is measured once, on the official FD001 test set, as a disclosed second use of that set (its point metrics were reported in Stage 2). Nothing in Stage 3 is chosen with it, and validation coverage is reported beside it.
 - **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there.
 - **Hypotheses:**
     - H3.1 Split conformal hits the target overall but gives the same width everywhere; the quantile version gives narrower intervals near failure.
