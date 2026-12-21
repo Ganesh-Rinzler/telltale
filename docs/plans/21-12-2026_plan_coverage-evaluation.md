@@ -94,7 +94,11 @@ The lower-bound rule on the 100 test engines: A point prediction against B CQR l
 
 **If it crashes** before the test files are loaded, fix and run again. After that point nobody reruns or patches without your decision, recorded in `docs/decisions.md`; the report is written last and the console output is kept.
 
-## Open questions (my recommendation first)
+## Open questions (resolved 2026-12-21, kept for the record)
 
-1. **Script name.** The test-data scan lets only `scripts/final_eval_*.py` import `load_final_test`, so `scripts/final_coverage_fd001.py` would fail the tests. (a) Name it `final_eval_coverage_fd001.py` and leave the guard alone (recommended). (b) Keep your name and widen the guard.
-2. **Upper end.** 0.97 as you proposed, which fails a valid method 13% of the time from above; or 0.99, which cuts total false fails from 21% to 10% but passes a true 0.99 63% of the time. I recommend keeping 0.97: it is what gives "not inflated" any force.
+1. **Script name:** `final_eval_coverage_fd001.py`; the guard stays as it is.
+2. **Band:** [0.80, 0.97]. The simulated chances are recorded next to the rule in `docs/decisions.md`.
+
+## Changes to this plan
+
+- 2026-12-21, with the approval: the report header states that rule A and the split conformal row are already implied by the Stage 2 report and that only CQR and rule B are new.
