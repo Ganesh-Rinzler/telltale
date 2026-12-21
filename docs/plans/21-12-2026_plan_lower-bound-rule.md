@@ -70,7 +70,11 @@ For each rule, with estimate e and uncapped true RUL t:
 
 At the end: `uv run ruff check .` and `uv run pytest -rs`, then the file list and a suggested commit message.
 
-## Open questions
+## Open questions (resolved 2026-12-21, kept for the record)
 
-1. **Who runs first:** I assume I run once after your prediction and you rerun. TAT-59 had you run it first; say if you want that.
-2. **Proof of the intervals config:** its hash is checked against the local MLflow runs (check 3), so the script refuses on a machine without that store, as the Stage 2 RMSE check already does.
+1. **Who runs first:** you run it first, as in TAT-59. I check the wiring on synthetic data only and do not run it on project data.
+2. **Proof of the intervals config:** the hash logged by your `fd001-intervals` CQR runs is accepted (check 3), so the script refuses on a machine without that store, as the Stage 2 RMSE check already does.
+
+## Changes to this plan
+
+- 2026-12-21, with the approval: the saved report records the SHA-256 of `configs/rul_intervals.json`. Learning-loop step 3 is your run, not mine.
