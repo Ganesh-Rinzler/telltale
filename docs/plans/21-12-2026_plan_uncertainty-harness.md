@@ -37,9 +37,8 @@ Calibration and validation cuts are uniform between cycle 30 and failure. The te
 
 **Files**
 - `src/telltale/eval/interval_metrics.py` (new).
-- `src/telltale/eval/bands.py` (new): `TRUE_BANDS`, `OBSERVED_BANDS`, `band_label`, `in_band`, moved unchanged from `rul/final_eval.py`.
-- `src/telltale/rul/final_eval.py`: imports those four names instead of defining them. No behaviour change.
-- `tests/test_interval_metrics.py` (new).
+- `src/telltale/eval/bands.py` (new): `TRUE_BANDS`, `OBSERVED_BANDS`, `band_label`, `in_band`, copied from `rul/final_eval.py`, which stays untouched.
+- `tests/test_interval_metrics.py` (new), including a test that the copied band edges equal the Stage 2 values in `rul/final_eval.py`.
 
 **Definitions** (alpha = 0.1; inputs `lower`, `upper`, `true`, with `true` the uncapped true RUL)
 - Coverage: share of points with `lower <= true <= upper` (bounds included).
@@ -80,9 +79,13 @@ The real-file tests and the hash test fail until your run and the hash line exis
 - No new dependency. No MLflow runs (no model, no result).
 - At the end: `uv run ruff check .` and `uv run pytest -rs`, output shown. Any number stays marked unreproduced until you rerun it.
 
-## Open questions
+## Open questions (resolved 2026-12-21, kept for the record)
 
-1. **Band constants.** Move them to `eval/bands.py` (recommended: one definition, and `eval/` need not import `rul/`), or leave `rul/final_eval.py` untouched because it produced the Stage 2 report, and copy them with a test that the two are equal?
-2. **"Coverage near 90%"** (decision 3) needs a number, for example at least 88% on validation. It is not needed in this ticket, but it must be fixed before the first interval is computed. I suggest settling it in the plan for the interval-method ticket.
-3. **Crossed bounds.** Conformalized quantile regression can produce `lower > upper`. The metrics here raise on that; how the method repairs it belongs to that later ticket. OK?
-4. **Learning loop timing.** All steps per sub-ticket (recommended), or defer change-and-predict and explain-back to the end of Stage 3 as before?
+1. **Band constants.** `rul/final_eval.py` stays untouched: it is the frozen Stage 2 test code, and the report is tied to commit `4ada697`. The band edges are copied into `eval/bands.py`, with a test that they equal the Stage 2 values.
+2. **"Coverage near 90%".** The threshold is fixed in the TAT-59 plan, before any interval is computed. That proposal shows the expected sampling noise with 20 calibration points.
+3. **Crossed bounds.** The metrics raise on `lower > upper`; the CQR ticket decides the repair.
+4. **Learning loop.** All steps within each sub-ticket, none deferred.
+
+## Changes to this plan
+
+- 2026-12-21, after approval: TAT-57 copies the band edges instead of moving them (answer 1); open questions replaced by their answers.
