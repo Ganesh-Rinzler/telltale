@@ -6,6 +6,7 @@ rejected, so a misspelt column cannot be silently ignored.
 
 from __future__ import annotations
 
+import uuid
 from datetime import datetime
 from typing import Annotated, Any
 
@@ -77,6 +78,7 @@ class Interval(BaseModel):
 
 
 class RulResponse(BaseModel):
+    id: uuid.UUID = Field(description="Id of the stored prediction: GET /predictions/{id}.")
     point: float = Field(description="Point prediction of remaining cycles; not clipped at 0.")
     interval: Interval
     lower_bound: float = Field(
@@ -96,6 +98,7 @@ class ScoredRow(BaseModel):
 
 
 class AnomalyResponse(BaseModel):
+    id: uuid.UUID = Field(description="Id of the stored run: GET /anomaly/runs/{id}.")
     n_rows: int
     rows_not_scored: int
     threshold: float
@@ -109,3 +112,52 @@ class Health(BaseModel):
     sklearn_version: str
     git_commit: str
     models: dict[str, Any]
+
+
+class ModelVersionRecord(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    kind: str
+    version: str
+    artifact_sha256: dict[str, str]
+    config_sha256: dict[str, dict[str, str]]
+    sklearn_version: str
+    git_commit: str
+
+
+class PredictionRecord(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    model_version: ModelVersionRecord
+    cycles_observed: int
+    last_cycle: int
+    input_sha256: str
+    point: float
+    interval: Interval
+    method: str
+    notes: list[str]
+
+
+class EventRecord(BaseModel):
+    position: int
+    start_time: datetime
+    end_time: datetime
+    start_row: int
+    end_row: int
+    n_rows: int
+    max_score: float
+
+
+class AnomalyRunRecord(BaseModel):
+    id: uuid.UUID
+    created_at: datetime
+    model_version: ModelVersionRecord
+    input_sha256: str
+    n_rows: int
+    rows_not_scored: int
+    n_scored: int
+    n_alarm_rows: int
+    n_events: int
+    threshold: float
+    first_time: datetime
+    last_time: datetime
+    events: list[EventRecord]

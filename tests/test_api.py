@@ -2,11 +2,11 @@
 
 import json
 from copy import deepcopy
+from dataclasses import replace
 
 import pytest
 from fastapi.testclient import TestClient
 from telltale_api.main import StartupError, create_app
-from telltale_api.settings import Settings
 
 from telltale.data.cmapss import FEATURE_COLUMNS
 from telltale.rul.features import transform
@@ -55,6 +55,7 @@ def test_a_valid_history_returns_the_documented_fields(client, world):
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {
+        "id",
         "point",
         "interval",
         "lower_bound",
@@ -118,7 +119,7 @@ def test_non_finite_numbers_are_422(client, world, bad):
 
 
 def test_too_many_cycles_are_422(world):
-    small = Settings(world.models_dir, world.configs_dir, world.splits_dir, max_cycles=20)
+    small = replace(world.settings, max_cycles=20)
     with TestClient(create_app(small)) as c:
         assert c.post("/rul/predict", json=cycles_payload(world, upto=20)).status_code == 200
         response = c.post("/rul/predict", json=cycles_payload(world, upto=21))
@@ -181,7 +182,7 @@ def test_bad_anomaly_requests_are_422(client, world, change):
 
 
 def test_too_many_rows_are_422(world):
-    small = Settings(world.models_dir, world.configs_dir, world.splits_dir, max_rows=50)
+    small = replace(world.settings, max_rows=50)
     with TestClient(create_app(small)) as c:
         response = c.post("/anomaly/score", json=rows_payload(world, n=60))
     assert response.status_code == 422 and "at most 50" in response.text

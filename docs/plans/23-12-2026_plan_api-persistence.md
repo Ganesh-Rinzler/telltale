@@ -205,3 +205,10 @@ Explanations, what-if, a dashboard, Docker Compose, authentication, rate limitin
 - The real-data checks (`build_rul`, `build_anomaly`) are not unit-tested end to end: they need the raw data, the frozen splits and the local MLflow store. The tests cover the pure parts (manifest, `write_models` including a failed write, the iforest config check) and everything the service does on synthetic artifacts. The end-to-end check is you running `scripts/build_models.py`.
 - A validation-error handler returns `loc`, `msg` and `type` only. FastAPI's default echoes the rejected value, and a NaN or infinity cannot be written back as JSON, so the default turned that 422 into a 500 (found by a test).
 - The build also checks that the served point predictions equal the Stage 2 refit's at the validation cuts, and that the anomaly service's scores on the validation recordings equal the offline scores.
+
+## Changes to this plan during TAT-68
+
+- Times that come from a recording (run first and last time, event start and end) are stored without a time zone; a recording sent with a zone is converted to UTC first. Only the service's own `created_at` is timezone-aware UTC.
+- `Settings` reads `TELLTALE_DATABASE_URL` when it is made; the app raises `StartupError` after the manifest check if it is unset.
+- The PostgreSQL test uses a schema of its own (`search_path`), so it runs in `TELLTALE_TEST_DATABASE_URL` without touching development tables; it adds a restart-idempotence test.
+- The three `decisions.md` rows are drafted (dated 2026-12-23) for your wording.

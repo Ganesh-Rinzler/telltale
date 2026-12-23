@@ -52,7 +52,9 @@ class World:
 
     @property
     def settings(self) -> Settings:
-        return Settings(self.models_dir, self.configs_dir, self.splits_dir)
+        return Settings(
+            self.models_dir, self.configs_dir, self.splits_dir, database_url="sqlite://"
+        )
 
 
 def make_engines(lives=LIVES, seed: int = 0) -> pd.DataFrame:
