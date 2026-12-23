@@ -229,3 +229,4 @@ data/raw/*
 !data/raw/.gitkeep
 mlruns/
 mlartifacts/
+models/
