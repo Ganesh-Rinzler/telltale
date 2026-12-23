@@ -293,3 +293,13 @@ Change and predict (made-up numbers, nothing run):
 
 - **100 intervals 80 cycles wide, 96 covered, each of the 4 misses 5 cycles outside: widen every interval by 5 cycles on each side (alpha 0.1). Coverage, verdict and interval score before and after?** Before: each miss costs 20 x 5 = 100, so the mean score is 80 + (4 x 100) / 100 = 84; coverage 0.96, inside [0.80, 0.97]: PASS. After: width 90 and all 4 misses just covered; coverage 1.00, above 0.97: FAIL; mean score 90, worse than 84. Wider intervals bought full coverage at a worse score, and the upper limit of the band flags that kind of inflation.
 
+
+#### TAT-67: FastAPI service
+
+1. **Why does the API verify the hashes before loading the pickles?** Unpickling runs code: a wrong or tampered file could execute anything the moment it is loaded. Checking the hashes first means only the exact files the build produced and checked are ever unpickled, and a mismatched model can't serve a single prediction.
+2. **What do the equality and look-ahead tests on synthetic engines prove, and what not?** They prove the serving path computes the same features and predictions as the offline pipeline and never uses cycles after the last one sent, i.e. the code is wired correctly. They don't prove the real models are accurate, or that the real artifacts are the validated ones; the build-time checks and the manifest hashes cover that, and the evaluations cover accuracy.
+3. **Why is the point returned unclipped while the interval is clipped at 0?** The point is returned exactly as the model evaluated in Stage 2 produced it; clipping it would quietly change the model being served. The interval is a decision tool and a negative remaining life is impossible, so its bounds are clipped at 0. A caller sees a negative point when the engine is at or past the end of life the model expects, where gradient boosting extrapolates slightly below 0.
+
+Change and predict (a validation engine sent with 30 and with 150 cycles; nothing is chosen with it):
+
+- **Interval width and `notes` at 30 against 150 cycles?** Predicted before the run: the 30-cycle interval wider, with the short-history note, and the 150-cycle point within about 20 cycles of the truth. The note was right. The width was not: the 30-cycle interval was narrower, because CQR width follows the spread of the quantile models at that point, not the history length (the note flags short histories, the width does not widen for them). The 150-cycle point error was larger than predicted. The 30-cycle interval missed the truth on the early side (the true RUL was above the cap); the 150-cycle one covered it. One engine says nothing about coverage.
