@@ -198,3 +198,10 @@ Explanations, what-if, a dashboard, Docker Compose, authentication, rate limitin
 6. **A failed database write returns 503 and no prediction.** Recommended for consistency (every response has a stored id). Alternative: return the prediction with `id: null` and log the failure. OK?
 7. **MLflow runs from the build script.** Recommended: one run per model family under split `validation` (CLAUDE.md asks for MLflow on every run), which also records the config hashes and git commit. These are provenance runs and carry no new metrics except the reproduced ones. OK?
 8. **Decisions.md rows to add** (you approve wording): `create_all`, no migrations; artifacts loaded only after hash check; datasets table not part of Stage 3 persistence. Fine to draft them at the end of TAT-68?
+
+## Changes to this plan during TAT-67
+
+- The response has `model_version` only; the separate `config_version` is dropped, because the model version already hashes the configs (full hashes are in `/health`).
+- The real-data checks (`build_rul`, `build_anomaly`) are not unit-tested end to end: they need the raw data, the frozen splits and the local MLflow store. The tests cover the pure parts (manifest, `write_models` including a failed write, the iforest config check) and everything the service does on synthetic artifacts. The end-to-end check is you running `scripts/build_models.py`.
+- A validation-error handler returns `loc`, `msg` and `type` only. FastAPI's default echoes the rejected value, and a NaN or infinity cannot be written back as JSON, so the default turned that 422 into a 500 (found by a test).
+- The build also checks that the served point predictions equal the Stage 2 refit's at the validation cuts, and that the anomaly service's scores on the validation recordings equal the offline scores.

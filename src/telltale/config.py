@@ -1,7 +1,8 @@
 """Project paths, resolved from this file's location, not the working directory.
 
 The raw-data folder can be moved with the TELLTALE_RAW_DATA_DIR environment variable, e.g. to
-an empty folder to run the tests as CI does, without downloaded data. Frozen splits never move.
+an empty folder to run the tests as CI does, without downloaded data. The model folder can be moved
+with TELLTALE_MODELS_DIR. Frozen splits never move.
 """
 
 import os
@@ -15,6 +16,9 @@ DATA_DIR: Path = PROJECT_ROOT / "data"
 RAW_DATA_DIR: Path = Path(os.environ.get("TELLTALE_RAW_DATA_DIR") or DATA_DIR / "raw")
 SPLITS_DIR: Path = DATA_DIR / "splits"
 CONFIGS_DIR: Path = PROJECT_ROOT / "configs"
+
+# Fitted model files for the API (gitignored), built by scripts/build_models.py.
+MODELS_DIR: Path = Path(os.environ.get("TELLTALE_MODELS_DIR") or PROJECT_ROOT / "models")
 
 # Local MLflow store: SQLite database and artifacts, gitignored.
 MLRUNS_DIR: Path = PROJECT_ROOT / "mlruns"
