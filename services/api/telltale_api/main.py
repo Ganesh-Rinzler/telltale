@@ -10,6 +10,7 @@ endpoint returns 503 and no result.
 from __future__ import annotations
 
 import hashlib
+import logging
 import uuid
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
@@ -28,6 +29,7 @@ from telltale.rul.interval_config import read_intervals_config
 from telltale.serving import anomaly as anomaly_serving
 from telltale.serving import manifest as manifest_module
 from telltale.serving import rul as rul_serving
+from telltale.serving.errors import InputError
 from telltale.serving.events import alarm_segments
 from telltale_api import repository
 from telltale_api.db import init_db, make_engine
@@ -43,6 +45,8 @@ from telltale_api.schemas import (
     ScoredRow,
 )
 from telltale_api.settings import ENV_VAR, Settings
+
+log = logging.getLogger("telltale_api")
 
 
 class StartupError(RuntimeError):
@@ -143,6 +147,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ]
         return JSONResponse(status_code=422, content={"detail": detail})
 
+    @app.exception_handler(Exception)
+    def internal_error(request: Request, error: Exception) -> JSONResponse:
+        """Anything that is not an input problem: log it here, tell the caller nothing about it."""
+        log.error("unhandled error on %s %s", request.method, request.url.path, exc_info=error)
+        return JSONResponse(status_code=500, content={"detail": "internal error"})
+
     @app.get("/health", response_model=Health)
     def health(request: Request) -> Health:
         manifest = request.app.state.manifest
@@ -160,7 +170,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         history = pd.DataFrame([row.model_dump() for row in body.cycles])
         try:
             result = request.app.state.rul.predict(history)
-        except ValueError as error:
+        except InputError as error:
             raise HTTPException(422, str(error)) from error
         state = request.app.state
         row = record_or_503(
@@ -202,7 +212,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         recording = pd.DataFrame([row.model_dump() for row in body.rows]).set_index("datetime")
         try:
             result = state.anomaly.score(recording)
-        except ValueError as error:
+        except InputError as error:
             raise HTTPException(422, str(error)) from error
         segments = alarm_segments(result.alarms, result.scores)
         run = record_or_503(

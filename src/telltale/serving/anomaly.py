@@ -18,6 +18,7 @@ from telltale.anomaly.iforest import FittedForest, iforest_scores
 from telltale.anomaly.iforest_config import IForestConfig
 from telltale.anomaly.preprocess import standardize_file
 from telltale.data.skab import SENSOR_COLUMNS
+from telltale.serving.errors import InputError
 
 SENSORS: list[str] = list(SENSOR_COLUMNS.values())
 FILE = "iforest.joblib"
@@ -53,7 +54,14 @@ class AnomalyService:
     def score(self, recording: pd.DataFrame) -> AnomalyResult:
         """recording: increasing datetime index, the 8 sensor columns, more rows than the window."""
         sensors = recording[SENSORS]
-        standardized, scored = standardize_file(sensors, self.window_rows, self.std_floor)
+        if len(sensors) <= self.window_rows:
+            raise InputError(
+                f"a recording needs more than the {self.window_rows}-row window; got {len(sensors)}"
+            )
+        with np.errstate(over="ignore", invalid="ignore"):
+            standardized, scored = standardize_file(sensors, self.window_rows, self.std_floor)
+        if not np.isfinite(standardized.to_numpy(dtype=float)).all():
+            raise InputError("a sensor value is too large to be standardized")
         scores = iforest_scores(self.fitted, standardized, scored)
         return AnomalyResult(
             times=pd.DatetimeIndex(recording.index[scored]),

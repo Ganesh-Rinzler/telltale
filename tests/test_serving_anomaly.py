@@ -7,6 +7,7 @@ import pytest
 from telltale.anomaly.iforest import iforest_scores
 from telltale.anomaly.prepare import prepare_files
 from telltale.serving.anomaly import AnomalyService, load_forest
+from telltale.serving.errors import InputError
 
 
 @pytest.fixture(scope="module")
@@ -42,8 +43,19 @@ def test_the_burst_scores_higher_than_the_quiet_rows(world, service):
 
 
 def test_a_recording_with_exactly_the_window_length_is_refused(world, service):
-    with pytest.raises(ValueError, match="needs more than"):
+    with pytest.raises(InputError, match="needs more than"):
         service.score(world.recording.iloc[: world.iforest.window_rows])
+
+
+def test_a_value_too_large_to_standardize_is_an_input_error(world, service, monkeypatch):
+    """With a flat first window the scale is the std floor; 1e308 over a small floor overflows."""
+    window = world.iforest.window_rows
+    recording = world.recording.copy()
+    recording.iloc[:window] = recording.iloc[0].to_numpy()
+    recording.iloc[-1, 0] = 1e308
+    monkeypatch.setattr(service, "std_floor", service.std_floor * 0 + 1e-3)
+    with pytest.raises(InputError, match="too large to be standardized"):
+        service.score(recording)
 
 
 def test_scores_do_not_depend_on_rows_after_them(world, service):

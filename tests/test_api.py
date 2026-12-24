@@ -1,9 +1,11 @@
 """Tests for the HTTP layer: validation (422), equality with the offline path, startup refusal."""
 
 import json
+import logging
 from copy import deepcopy
 from dataclasses import replace
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from telltale_api.main import StartupError, create_app
@@ -223,3 +225,94 @@ def test_every_problem_is_listed_not_just_the_first(tampered):
         start(tampered)
     assert "iforest.joblib is missing" in str(error.value)
     assert "iforest.json differs" in str(error.value)
+
+
+# --- 422 for input problems, 500 without detail for everything else ---
+
+
+def test_a_value_too_large_to_standardize_is_a_422_with_a_reason(client, world):
+    payload = cycles_payload(world, upto=30)
+    payload["cycles"][-1]["sensor_2"] = 1e308
+    response = client.post("/rul/predict", json=payload)
+    assert response.status_code == 422
+    assert "too large" in response.text and "Traceback" not in response.text
+
+
+def huge_reading(world, value, flat_window_for=None):
+    """A valid recording with one reading of `value` in the last row of the first sensor."""
+    payload = rows_payload(world)
+    if flat_window_for:  # a flat first window: the scale is then the std floor
+        window = world_window(world)
+        for row in payload["rows"][:window]:
+            row[flat_window_for] = payload["rows"][0][flat_window_for]
+    payload["rows"][-1][SENSORS[0]] = value
+    return payload
+
+
+def world_window(world) -> int:
+    return world.iforest.window_rows
+
+
+def last_row(response):
+    return response.json()["scores"][-1]
+
+
+def test_a_huge_anomaly_reading_over_a_small_scale_is_rejected_as_422(world, monkeypatch):
+    """Standardizing 1e308 over a scale below 1 overflows to infinity: an input error."""
+    with TestClient(create_app(world.settings)) as c:
+        service = c.app.state.anomaly
+        monkeypatch.setattr(service, "std_floor", service.std_floor * 0 + 1e-3)
+        response = c.post(
+            "/anomaly/score", json=huge_reading(world, 1e308, flat_window_for=SENSORS[0])
+        )
+    assert response.status_code == 422
+    assert "too large to be standardized" in response.text and "Traceback" not in response.text
+
+
+def test_a_huge_anomaly_reading_over_a_scale_of_one_or_more_saturates_and_is_scored(
+    world, monkeypatch
+):
+    """1e308 stays finite when standardized and the forest saturates: it is scored, with the same
+    score as any reading beyond what the forest was fitted on. Nothing is rejected and nothing
+    fails. Whether that score raises an alarm depends on the forest and the threshold; in this
+    toy world it does not, so no alarm is asserted."""
+    with TestClient(create_app(world.settings)) as c:
+        service = c.app.state.anomaly
+        monkeypatch.setattr(service, "std_floor", service.std_floor * 0 + 10.0)
+        flat = SENSORS[0]
+        responses = {
+            value: c.post("/anomaly/score", json=huge_reading(world, value, flat_window_for=flat))
+            for value in (1e308, 1e39, 1e3)
+        }
+    assert {r.status_code for r in responses.values()} == {200}
+    scores = {value: last_row(r)["score"] for value, r in responses.items()}
+    assert np.isfinite(scores[1e308])
+    assert scores[1e308] == scores[1e39] == scores[1e3]  # saturated: beyond the fitted range
+
+
+@pytest.fixture
+def quiet_client(world):
+    """A client that returns the 500 instead of re-raising it, as a real server does."""
+    with TestClient(create_app(world.settings), raise_server_exceptions=False) as c:
+        yield c
+
+
+@pytest.mark.parametrize("error", [ValueError("secret detail"), RuntimeError("secret detail")])
+@pytest.mark.parametrize(
+    ("path", "target", "payload"),
+    [("/rul/predict", "rul", cycles_payload), ("/anomaly/score", "anomaly", rows_payload)],
+)
+def test_an_internal_failure_is_a_500_with_a_fixed_body_and_a_log_entry(
+    quiet_client, world, monkeypatch, caplog, error, path, target, payload
+):
+    def broken(*args, **kwargs):
+        raise error
+
+    method = "predict" if target == "rul" else "score"
+    monkeypatch.setattr(getattr(quiet_client.app.state, target), method, broken)
+    with caplog.at_level(logging.ERROR, logger="telltale_api"):
+        response = quiet_client.post(path, json=payload(world))
+    assert response.status_code == 500
+    assert response.json() == {"detail": "internal error"}
+    assert "secret detail" not in response.text and "Traceback" not in response.text
+    assert "secret detail" in caplog.text and "Traceback" in caplog.text
