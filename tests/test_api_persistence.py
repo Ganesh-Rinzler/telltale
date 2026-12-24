@@ -191,3 +191,33 @@ def test_a_failed_write_is_a_503_with_no_result_and_nothing_stored(app, world):
         assert response.status_code == 503
         assert "point" not in response.text and "scores" not in response.text
     assert before == after
+
+
+def test_a_failed_write_is_a_503_not_an_internal_error(app, world):
+    """The catch-all 500 handler is installed, and a failed write still does not reach it."""
+    assert Exception in app.exception_handlers
+    with TestClient(app, raise_server_exceptions=False) as c:
+        break_commits(app)
+        responses = [
+            c.post("/rul/predict", json=cycles_payload(world, upto=30)),
+            c.post("/anomaly/score", json=rows_payload(world)),
+        ]
+        app.state.session_factory = app.state.good_factory
+    for response in responses:
+        assert response.status_code == 503
+        assert response.json() != {"detail": "internal error"}
+        assert "could not be recorded" in response.json()["detail"]
+
+
+def test_an_internal_failure_stores_nothing(app, world, monkeypatch):
+    def broken(*args, **kwargs):
+        raise RuntimeError("boom")
+
+    with TestClient(app, raise_server_exceptions=False) as c:
+        monkeypatch.setattr(app.state.rul, "predict", broken)
+        monkeypatch.setattr(app.state.anomaly, "score", broken)
+        before = (count(app, RulPrediction), count(app, AnomalyRun), count(app, AnomalyEvent))
+        assert c.post("/rul/predict", json=cycles_payload(world, upto=30)).status_code == 500
+        assert c.post("/anomaly/score", json=rows_payload(world)).status_code == 500
+        after = (count(app, RulPrediction), count(app, AnomalyRun), count(app, AnomalyEvent))
+    assert before == after

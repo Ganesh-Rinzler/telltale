@@ -25,12 +25,14 @@ from telltale.rul.features import FeatureSpec, fit_feature_spec, transform
 from telltale.rul.gbm import GbmSettings, KData, fit_gbm
 from telltale.rul.gbm_config import RulGbmConfig
 from telltale.rul.interval_config import RulIntervalsConfig
+from telltale.serving.errors import InputError
 
 METHOD = conformal.CQR
 SHORT_HISTORY_CYCLES = 60  # top of the lowest observed-cycles band in the Stage 2 and 3 reports
 SHORT_HISTORY_NOTE = (
-    "short history: interval coverage on the shortest histories was weaker than on longer ones "
-    "when validated"
+    f"short history ({SHORT_HISTORY_CYCLES} cycles or fewer): on validation only, intervals for "
+    "histories this short covered the true value less often than for longer ones; this has not "
+    "been confirmed on held-out engines"
 )
 FILES = {
     "point": "rul_point.joblib",
@@ -124,8 +126,17 @@ class RulService:
 
     def predict(self, history: pd.DataFrame) -> RulResult:
         """history: one engine, columns cycle and the feature columns, cycles 1..n in order."""
-        frame = history.assign(unit=0)
-        features = transform(frame, self.bundle.spec, self.k).iloc[[-1]]
+        spec = self.bundle.spec
+        columns = list(spec.columns)
+        mean = np.array([spec.mean[c] for c in columns])
+        std = np.array([spec.std[c] for c in columns])
+        with np.errstate(over="ignore", invalid="ignore"):
+            standardized = (history[columns].to_numpy(dtype=float) - mean) / std
+            if not np.isfinite(standardized).all():
+                raise InputError("a sensor value is too large to be standardized")
+            features = transform(history.assign(unit=0), spec, self.k).iloc[[-1]]
+        if not np.isfinite(features.to_numpy()).all():
+            raise InputError("sensor values are too large to compute the window features")
         batch = self.from_features(features)
         observed = len(history)
         notes = (SHORT_HISTORY_NOTE,) if observed <= SHORT_HISTORY_CYCLES else ()

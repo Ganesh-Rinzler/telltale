@@ -63,9 +63,40 @@ Settings were chosen from 12 settings on 7 validation files, and k = 100 is the 
 
 Both methods cover well above the 90% target on this second use of the test set, so the intervals are wider than that target needs.
 
+The same two methods on the 100 frozen validation cuts, recomputed from the committed configs. These are not held-out results: those cuts chose the point model and the interval method, so coverage here is probably flattered. They are shown beside the test table, not combined with it.
+
+| Intervals (validation, not held-out) | Coverage | Mean width (cycles) | Interval score | Late / early misses |
+| --- | ---: | ---: | ---: | ---: |
+| CQR (chosen) | 92.0% | 79.74 | 115.07 | 3 / 5 |
+| Split conformal (reference) | 98.0% | 104.67 | 129.46 | 0 / 2 |
+
+Source: [reports/stage3_validation_intervals.md](reports/stage3_validation_intervals.md). Its header records the commit, config hashes and that an optional comparison with the logged runs agreed.
+
 Lower-bound rule (second use of the test set; report only, no verdict): acting on the CQR lower bound instead of the point prediction cut late engines from 71 to 2 and the largest late error from 74.6 to 19.8 cycles. Mean wasted life when early rose from 10.4 cycles (29 engines) to 27.3 (98 engines).
 
 **Limits (second use of the test set).** The point model's test errors were already known from Stage 2, and the verdict rule was written after seeing that result; only the CQR intervals and the lower-bound rule were new. The calibration cuts may not resemble where the test recordings stop, so the conformal guarantee may not apply. A valid 90% method would fail this band about 21% of the time (simulation on assumptions, not a result). Source: [reports/stage3_test_coverage.md](reports/stage3_test_coverage.md).
+
+**Known limitations (Stage 3).**
+
+- The PASS is marginal and over-covering: 97 of 100 test engines against a 90% target, with one more covered engine a FAIL. It is a pass on a band, not evidence that coverage is 90%.
+- The PostgreSQL integration test is skipped in CI (it needs `TELLTALE_TEST_DATABASE_URL`); CI exercises the API on SQLite only.
+- Request size limits (1,000 cycles, 50,000 rows) are checked after the body has been parsed, so an oversized body is still read first.
+- There are no database migrations: tables are created at startup and never altered, so a schema change means dropping the development tables.
+- Alarm events are runs of consecutive alarmed rows, so one fault can appear as several events when a single row falls below the threshold.
+- Very large finite anomaly inputs are either rejected with 422 (when standardizing them overflows, which needs a scale below 1) or scored with 200 and a saturated score: the same score as any reading beyond the range the forest was fitted on, which may or may not exceed the alarm threshold. No magnitude bound was added. An out-of-training-range flag on the response is a Stage 4/5 candidate, to be designed on validation data.
+- The API's short-history note rests on validation only.
+
+## API
+
+Stage 3 serves the two frozen models (RUL with a 90% CQR interval, Isolation Forest alarms) from one FastAPI service and records every prediction and anomaly run in a database. The service refuses to start unless the model folder matches its manifest, and it needs a database URL, because a result that cannot be recorded is not returned.
+
+```bash
+uv run python scripts/build_models.py      # refits and checks the models, writes models/ (needs the downloaded data)
+export TELLTALE_DATABASE_URL="sqlite://"   # PowerShell: $env:TELLTALE_DATABASE_URL = "sqlite://"
+uv run uvicorn telltale_api.main:app --app-dir services/api
+```
+
+`sqlite://` is an in-memory database for trying it out (it is lost on exit). For PostgreSQL, use a `postgresql+psycopg://` URL as in [.env.example](.env.example), with your own password set in your shell; nothing reads `.env` for you. Endpoints: `GET /health`, `POST /rul/predict`, `POST /anomaly/score`, `GET /predictions/{id}`, `GET /anomaly/runs/{id}`; the interactive description is at `/docs`.
 
 ## How it works
 
@@ -95,7 +126,7 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 ## Project status
 
-Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)).
+Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is merged into `dev` with its exit criterion passed on a band's upper edge (see above); it is not yet released or tagged.
 
 ## License
 

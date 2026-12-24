@@ -1,11 +1,20 @@
 """Tests that the RUL service gives the offline pipeline's numbers from one engine's history."""
 
+import re
+from dataclasses import replace
+
 import numpy as np
 import pytest
 
 from telltale.rul import conformal
 from telltale.rul.features import transform
-from telltale.serving.rul import SHORT_HISTORY_CYCLES, RulService, load_bundle
+from telltale.serving.errors import InputError
+from telltale.serving.rul import (
+    SHORT_HISTORY_CYCLES,
+    SHORT_HISTORY_NOTE,
+    RulService,
+    load_bundle,
+)
 
 COLUMNS = ["cycle"]  # the history needs cycle and every feature column
 
@@ -90,3 +99,49 @@ def test_a_saved_and_loaded_bundle_predicts_identically(world):
     assert np.array_equal(loaded.point.predict(x), world.bundle.point.predict(x))
     assert np.array_equal(loaded.low.predict(x), world.bundle.low.predict(x))
     assert loaded.spec == world.bundle.spec
+
+
+def with_value(world, column, value, upto=30):
+    history = history_of(world.frame, 1, upto)
+    history.loc[history.index[-1], column] = value
+    return history
+
+
+def test_a_value_too_large_to_standardize_is_an_input_error(world):
+    """Standardizing divides by the sensor's std: with a small std, 1e308 overflows to infinity."""
+    column = world.bundle.spec.columns[0]
+    spec = replace(world.bundle.spec, std={**world.bundle.spec.std, column: 1e-3})
+    service = RulService(replace(world.bundle, spec=spec), world.gbm, world.intervals)
+    with pytest.raises(InputError, match="too large to be standardized"):
+        service.predict(with_value(world, column, 1e308))
+
+
+@pytest.mark.parametrize("value", [1e200, 1e308, -1e308])
+def test_a_value_whose_window_features_overflow_is_an_input_error(world, service, value):
+    """Finite after standardizing, but the window std squares it past the largest float."""
+    column = world.bundle.spec.columns[0]
+    with pytest.raises(InputError, match="window features"):
+        service.predict(with_value(world, column, value))
+
+
+def test_an_ordinary_extreme_value_is_still_scored(world, service):
+    column = world.bundle.spec.columns[0]
+    assert np.isfinite(service.predict(with_value(world, column, 1e6)).point)
+
+
+def test_an_internal_failure_is_not_an_input_error(world, service, monkeypatch):
+    def broken(*args, **kwargs):
+        raise ValueError("internal detail")
+
+    monkeypatch.setattr(world.bundle.point, "predict", broken)
+    with pytest.raises(ValueError, match="internal detail") as raised:
+        service.predict(history_of(world.frame, 1, 30))
+    assert not isinstance(raised.value, InputError)
+
+
+def test_the_short_history_note_says_it_rests_on_validation_and_has_no_figures(world, service):
+    assert "validation only" in SHORT_HISTORY_NOTE and "held-out" in SHORT_HISTORY_NOTE
+    assert re.findall(r"\d+", SHORT_HISTORY_NOTE) == [str(SHORT_HISTORY_CYCLES)]  # no metric
+    at_limit = service.predict(history_of(world.frame, 1, SHORT_HISTORY_CYCLES))
+    beyond = service.predict(history_of(world.frame, 1, SHORT_HISTORY_CYCLES + 1))
+    assert at_limit.notes == (SHORT_HISTORY_NOTE,) and beyond.notes == ()
