@@ -236,7 +236,7 @@ Change and predict:
 
 ### Stage 3
 
-Answers as Ganesh gave them in the session, re-wrapped only; the question captions in bold are Claude's.
+Answers drafted with Claude's help and reviewed by Ganesh; the question captions in bold are Claude's.
 
 #### TAT-57: Interval metrics
 
@@ -308,3 +308,13 @@ Change and predict (made-up numbers, nothing run):
 Change and predict (a validation engine sent with 30 and with 150 cycles; nothing is chosen with it):
 
 - **Interval width and `notes` at 30 against 150 cycles?** Predicted before the run: the 30-cycle interval wider, with the short-history note, and the 150-cycle point within about 20 cycles of the truth. The note was right. The width was not: the 30-cycle interval was narrower, because CQR width follows the spread of the quantile models at that point, not the history length (the note flags short histories, the width does not widen for them). The 150-cycle point error was larger than predicted. The 30-cycle interval missed the truth on the early side (the true RUL was above the cap); the 150-cycle one covered it. One engine says nothing about coverage.
+
+#### TAT-68: PostgreSQL schema and persistence
+
+1. **Why does a request that fails to write return 503 and no result, instead of returning the prediction and logging the failure?** The table is the audit trail: every prediction a caller receives must be traceable to its model version and input hash. If a result were returned without being recorded, a caller could act on a prediction nobody can audit or look up, and the claim "every prediction is recorded" would be false. So it fails closed: no record, no result. The caller can retry.
+2. **The database keeps a SHA-256 of each request, not the history or the per-row scores. What does that allow, and what does it stop?** It allows telling whether two requests had the same input (same hash) and linking each prediction to its model version and request summary, with small tables and no raw data stored. It stops recomputing, explaining or running what-if from the database alone: the history is not stored, so Stage 4 explanations by id need the caller to resend the history (checked against the hash), or a decision to store features.
+3. **`model_versions` has a unique key on kind and version, and `ensure_model_version` inserts inside a savepoint and re-reads on `IntegrityError`. What goes wrong without each, if two processes start on one database with the same models?** Without the unique key, both processes insert, giving duplicate rows for one model version, so predictions from the same model point at different version ids. Without the savepoint and re-read, the second insert hits `IntegrityError`, which aborts the whole startup transaction, so the second process fails to start. The savepoint rolls back only the failed insert, and the re-read picks up the row the first process wrote.
+
+Change and predict (nothing run, `/anomaly/score` stays as it is):
+
+- **One row per scored row instead of one event per alarm segment: rows written for a 1,000-row recording with 3 alarm segments, and the effect on `GET /anomaly/runs/{id}`?** Before: 1 run row and 3 event rows, 4 rows (the `model_versions` row already exists). After: 1 run row and 1,000 score rows, 1,001 rows. The lookup would return 1,000 rows: a much larger, slower response, and storage growing with every recording, for scores that can be recomputed from the input anyway.
