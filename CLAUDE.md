@@ -6,7 +6,7 @@ Instructions for Claude Code working in this repo. Read `docs/PRD.md` for the fu
 
 Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAPSS), calibrated uncertainty, explanations and what-if, as one system. Portfolio project; the real product is honest evaluation.
 
-**Current stage: Stage 2 — RUL prediction on C-MAPSS FD001.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
+**Current stage: Stage 3 — uncertainty, API and persistence.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
 
 Stage 2 closed with exit criterion not met; Stage 3 approved by Ganesh under a recorded waiver (see docs/decisions.md).
 
@@ -53,17 +53,20 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ## Repo layout
 
 ```
-src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/
+src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services)
+services/api/   FastAPI app and persistence (telltale_api)
 tests/          pytest; includes split-overlap and manifest-hash tests
 scripts/        dataset download scripts; thin wrappers that run selection and evaluation
 configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
+reports/        one-time test reports and validation reports; never edited after the run
+models/         gitignored; built by scripts/build_models.py for the API
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
 docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
 
-Folders for later stages (`services/api/`, `frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
+Folders for later stages (`frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
 
 ## Commands
 

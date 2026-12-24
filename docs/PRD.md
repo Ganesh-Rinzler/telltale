@@ -1,6 +1,6 @@
 # Telltale — Project Requirements Document
 
-Last updated: 2026-12-09 · Owner: Ganesh
+Last updated: 2026-12-21 · Owner: Ganesh
 
 This file is the master copy of the PRD. Edit it here, in the repo. (An earlier Claude Doc version exists but is no longer maintained.)
 
@@ -179,14 +179,43 @@ $$
 - **Methods:**
     - Split conformal prediction on the 20 FD001 calibration engines frozen in stage 0 (Vovk et al., 2005; Angelopoulos & Bates, 2021), one prediction per engine so calibration points stay independent. These engines are used for nothing else.
     - Alternative: quantile gradient boosting (Koenker & Bassett, 1978) made calibrated with conformalized quantile regression (Romano et al., 2019), giving intervals whose width varies.
-    - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing datasets, runs, predictions, intervals and anomaly events.
+    - FastAPI with Pydantic schemas for scoring and prediction; PostgreSQL storing model versions, predictions with their intervals, anomaly runs and their alarm events (no datasets table; see Changes during this stage).
     - Report intervals with particular attention to short observed histories, where the Stage 2 model's late errors were largest.
-    - Evaluate whether a lower-bound decision rule (acting on the lower end of the interval) reduces late, costly errors, on calibration and validation data only.
-- **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band.
-- **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there.
+    - Evaluate whether a lower-bound decision rule (acting on the lower end of the interval) reduces late, costly errors, on calibration and validation data only. (Widened for reporting: the rule was also scored once on the test set as a declared, report-only secondary analysis; nothing was chosen with it. See Changes during this stage.)
+- **Evaluation:** empirical coverage at a 90% target on held-out engines, reported with mean interval width and an interval score; coverage also broken down by RUL band. Held-out coverage is measured once, on the official FD001 test set, as a disclosed second use of that set (its point metrics were reported in Stage 2). Nothing in Stage 3 is chosen with it, and validation coverage is reported beside it.
+- **Exit:** coverage close to the target on held-out data, with width reported and not inflated to get there. Refined on 21 Dec 2026, before the run: PASS if the coverage of the chosen intervals on the 100 official FD001 test engines (second use of the test set) is between 0.80 and 0.97 inclusive, unrounded; mean width and interval score are reported beside it, with split conformal as a reference.
 - **Hypotheses:**
     - H3.1 Split conformal hits the target overall but gives the same width everywhere; the quantile version gives narrower intervals near failure.
     - H3.2 Coverage is uneven across RUL bands even when the overall number looks right.
+- **Changes during this stage** (reasons in [decisions.md](decisions.md)):
+    - The lower-bound rule was also scored on the official test set, as a secondary analysis declared before the run, report only, and used for no choice (decisions: "Secondary analysis declared before the run"). The sentence in Methods that limits the rule to calibration and validation data is widened accordingly.
+    - The PostgreSQL "datasets" table is dropped from this stage: the database stores what the endpoints produce (decisions: "Stage 3 persistence stores what the endpoints produce").
+    - TAT-69, release fixes after the Stage 3 review: TAT-70 validation intervals report, TAT-71 API error handling, TAT-72 close-out documents. No model is retuned and nothing new is evaluated on held-out data.
+- **Outcome:** exit criterion PASS under the rule fixed on 21 Dec 2026, on the upper edge of its band: CQR covered 97 of 100 test engines (0.97, band 0.80 to 0.97 inclusive), so one more covered engine would have been a FAIL. Both methods covered above the 90% target on the test set, so this is a pass on a band, not evidence that coverage is 90%. Every figure under "Test" is from the **second use of the test set** (its point metrics were reported in Stage 2). Validation figures are beside them, not combined with them and not subtracted; they are not held-out results, because those cuts chose the point model and the interval method. Sources: `reports/stage3_test_coverage.md` and `reports/stage3_validation_intervals.md`.
+
+    | Method | Test (second use of the test set): coverage, mean width, interval score | Validation (not held-out): coverage, mean width, interval score |
+    | --- | --- | --- |
+    | CQR (chosen) | 97.0%, 82.78, 90.00 | 92.0%, 79.74, 115.07 |
+    | Split conformal (reference) | 97.0%, 103.76, 108.90 | 98.0%, 104.67, 129.46 |
+
+    - **H3.1: supported.** Split conformal covered at or above the 90% target overall (the table), and it adds the same half-width to every point, so its width differs only where its lower bound is clipped at 0. CQR was narrower near failure, in the true-RUL 0 to 30 band, on both sets (mean width in cycles):
+
+        | Band: true RUL 0 to 30 | Test (second use of the test set) | Validation (not held-out) |
+        | --- | ---: | ---: |
+        | CQR | 55.47 | 48.51 |
+        | Split conformal | 77.33 | 72.72 |
+
+      Caveat: split conformal's width near failure is itself shortened by the clipping at 0, so the comparison is between CQR and an already clipped interval.
+    - **H3.2: inconclusive.** CQR coverage differs between observed-history bands in both reports, but the per-band counts are small (12 to 36 on test, 16 to 32 on validation) and the two reports disagree on which band is weakest. The true-RUL bands in the same two reports also disagree on the weakest band.
+
+        | CQR coverage (n), by cycles observed | Test (second use of the test set) | Validation (not held-out) |
+        | --- | ---: | ---: |
+        | 1 to 60 | 100.0% (12) | 81.2% (16) |
+        | 61 to 100 | 88.9% (18) | 82.6% (23) |
+        | 101 to 150 | 100.0% (34) | 100.0% (32) |
+        | over 150 | 97.2% (36) | 96.6% (29) |
+
+    - The API's short-history note rests on validation only.
 
 ### Stage 4 — Explanations (week 6)
 
@@ -264,16 +293,20 @@ telltale/
 ├── CLAUDE.md
 ├── README.md
 ├── pyproject.toml          # uv-managed; ruff + pytest config
-├── docs/                   # PRD.md, decisions.md
+├── configs/                # small JSON settings chosen on validation (settings only)
+├── docs/                   # PRD.md, decisions.md, plans/
+├── reports/                # one-time test reports and validation reports
+├── models/                 # gitignored; built by scripts/build_models.py for the API
 ├── data/raw/               # gitignored, filled by scripts/
 ├── data/splits/            # committed, frozen split manifests
-├── scripts/                # dataset download scripts
+├── scripts/                # dataset download scripts; thin wrappers for selection and evaluation
 ├── notebooks/              # stage 0 exploration only, outputs cleared
-├── src/telltale/           # data/, eval/, anomaly/, rul/
+├── src/telltale/           # data/, eval/, anomaly/, rul/, serving/
+├── services/api/           # FastAPI app and persistence (stage 3)
 └── tests/
 ```
 
-Added later: `.github/workflows/` (stage 1), `services/api/` (stage 3), `docker-compose.yml` (stage 4), `frontend/` and `infra/` (stage 5).
+Added later: `.github/workflows/` (stage 1; present), `docker-compose.yml` (stage 4), `frontend/` and `infra/` (stage 5).
 
 **Branching and tickets:** work is tracked as tickets `TAT-NN` on one shared counter (GitHub Issues, one milestone per stage, starting with a Setup milestone before stage 0). A parent ticket is one branch `TAT-NN-short-title` off `dev` and one pull request; its sub-tickets take the next numbers and are the commits on that branch, each commit prefixed with its sub-ticket ID: `TAT-NN: <Short title>: <brief description>`. PRs are merged into `dev` with a merge commit, so sub-ticket commits stay in history. `main` holds only stage-complete, reviewed work: `dev` is merged into `main` once per stage, when the stage meets its exit criterion, and tagged `stage-N`.
 

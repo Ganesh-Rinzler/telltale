@@ -1,7 +1,7 @@
-"""Write the frozen validation cut points for FD001 to data/splits/.
+"""Write the frozen validation or calibration cut points for FD001 to data/splits/.
 
 Usage:
-    uv run python scripts/make_cuts.py --seed N
+    uv run python scripts/make_cuts.py --seed N [--split {validation,calibration}]
 
 Uses the FD001 split manifest and the training lifetimes only: no sensor values, no test data.
 Refuses to overwrite an existing file, and refuses if the manifest differs from the hash recorded
@@ -23,6 +23,12 @@ from telltale.data.cmapss_profile import engine_lifetimes
 
 # Only to describe the result: the share of cuts whose true RUL is above this. It is not the cap.
 ILLUSTRATION_RUL = 125
+
+# split -> (file name, cuts per engine)
+SPLIT_FILES = {
+    "validation": (cuts.CUTS_FILENAME, cuts.VALIDATION_CUTS_PER_ENGINE),
+    "calibration": (cuts.CALIBRATION_CUTS_FILENAME, cuts.CALIBRATION_CUTS_PER_ENGINE),
+}
 
 
 def summary(doc: cuts.CutsFile, lifetimes: dict[int, int]) -> list[str]:
@@ -49,9 +55,11 @@ def summary(doc: cuts.CutsFile, lifetimes: dict[int, int]) -> list[str]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--seed", required=True, type=int)
+    parser.add_argument("--split", choices=sorted(SPLIT_FILES), default="validation")
     args = parser.parse_args(argv)
 
-    target = SPLITS_DIR / cuts.CUTS_FILENAME
+    filename, per_engine = SPLIT_FILES[args.split]
+    target = SPLITS_DIR / filename
     refusal = f"ERROR: {target} already exists. Cut points are frozen and never overwritten."
     # Checked before building, so no summary of an alternative draw is ever shown.
     if target.exists():
@@ -71,7 +79,13 @@ def main(argv: list[str] | None = None) -> int:
         train = load_cmapss("FD001", "train", CMAPSS_RAW_DIR)
         lifetimes = {int(unit): int(life) for unit, life in engine_lifetimes(train).items()}
         doc = cuts.build_cuts(
-            splits.split_ids(manifest, "validation"), lifetimes, args.seed, date.today(), digest
+            splits.split_ids(manifest, args.split),
+            lifetimes,
+            args.seed,
+            date.today(),
+            digest,
+            split=args.split,
+            cuts_per_engine=per_engine,
         )
         cuts.write_cuts(doc, target, manifest)
     except FileExistsError:

@@ -1,0 +1,270 @@
+"""The FastAPI app. At startup it verifies the model folder against its manifest and refuses to
+start if anything differs; only then are the pickles loaded. It also refuses to start without a
+database URL, so a prediction can never be served without being recorded.
+
+Endpoints are plain `def`, so FastAPI runs them in its thread pool: scoring is CPU-bound and
+the database driver is blocking. Each request is one transaction; if the write fails the
+endpoint returns 503 and no result.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import logging
+import uuid
+from collections.abc import Iterator
+from contextlib import asynccontextmanager
+from typing import Annotated
+
+import pandas as pd
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
+
+from telltale.anomaly.iforest_config import read_iforest_config
+from telltale.rul.gbm_config import read_gbm_config
+from telltale.rul.interval_config import read_intervals_config
+from telltale.serving import anomaly as anomaly_serving
+from telltale.serving import manifest as manifest_module
+from telltale.serving import rul as rul_serving
+from telltale.serving.errors import InputError
+from telltale.serving.events import alarm_segments
+from telltale_api import repository
+from telltale_api.db import init_db, make_engine
+from telltale_api.schemas import (
+    AnomalyRequest,
+    AnomalyResponse,
+    AnomalyRunRecord,
+    Health,
+    Interval,
+    PredictionRecord,
+    RulRequest,
+    RulResponse,
+    ScoredRow,
+)
+from telltale_api.settings import ENV_VAR, Settings
+
+log = logging.getLogger("telltale_api")
+
+
+class StartupError(RuntimeError):
+    """The model folder is not the one that was built and checked; the service will not start."""
+
+
+def load_services(
+    settings: Settings,
+) -> tuple[dict, rul_serving.RulService, anomaly_serving.AnomalyService]:
+    """Verify every hash, then load. Raises StartupError listing every problem."""
+    problems = manifest_module.verify_manifest(
+        settings.models_dir, settings.configs_dir, settings.splits_dir
+    )
+    if problems:
+        listed = "\n".join(f"  - {p}" for p in problems)
+        raise StartupError(
+            f"Refusing to start: the model folder does not match its manifest.\n{listed}"
+        )
+    manifest = manifest_module.read_manifest(settings.models_dir)
+    rul = rul_serving.RulService(
+        rul_serving.load_bundle(settings.models_dir),
+        read_gbm_config(settings.configs_dir / "rul_gbm.json"),
+        read_intervals_config(settings.configs_dir / "rul_intervals.json"),
+    )
+    anomaly = anomaly_serving.AnomalyService(
+        anomaly_serving.load_forest(settings.models_dir),
+        read_iforest_config(settings.configs_dir / "iforest.json"),
+    )
+    return manifest, rul, anomaly
+
+
+def input_sha256(body) -> str:
+    """Hash of the validated request, so a request is identifiable without keeping its data."""
+    return hashlib.sha256(body.model_dump_json().encode("utf-8")).hexdigest()
+
+
+def get_session(request: Request) -> Iterator[Session]:
+    with request.app.state.session_factory() as session:
+        yield session
+
+
+SessionDep = Annotated[Session, Depends(get_session)]
+
+
+def record_or_503(session: Session, write):
+    """Run the write and commit; on a database error roll back and answer 503, no result."""
+    try:
+        row = write()
+        session.commit()
+    except SQLAlchemyError as error:
+        session.rollback()
+        raise HTTPException(
+            503, "the result could not be recorded, so it is not returned; try again"
+        ) from error
+    return row
+
+
+def create_app(settings: Settings | None = None) -> FastAPI:
+    settings = settings or Settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        manifest, rul, anomaly = load_services(settings)
+        if not settings.database_url:
+            raise StartupError(
+                f"Refusing to start: {ENV_VAR} is not set. Every prediction is recorded, so the "
+                "service needs a database (a SQLite URL works for development)."
+            )
+        engine = make_engine(settings.database_url)
+        factory = init_db(engine)
+        with factory() as session:
+            ids = {
+                kind: repository.ensure_model_version(
+                    session,
+                    kind,
+                    manifest["families"][kind],
+                    manifest["sklearn_version"],
+                    manifest["git_commit"],
+                ).id
+                for kind in (manifest_module.RUL, manifest_module.ANOMALY)
+            }
+            session.commit()
+        app.state.manifest, app.state.rul, app.state.anomaly = manifest, rul, anomaly
+        app.state.session_factory, app.state.version_ids = factory, ids
+        try:
+            yield
+        finally:
+            engine.dispose()
+
+    app = FastAPI(title="Telltale", lifespan=lifespan)
+
+    @app.exception_handler(RequestValidationError)
+    def invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
+        """422 with where and why, but not the rejected value: FastAPI's default echoes it, and
+        a NaN or infinity cannot be written back as JSON (the answer would be a 500)."""
+        detail = [
+            {"loc": list(e["loc"]), "msg": e["msg"], "type": e["type"]} for e in error.errors()
+        ]
+        return JSONResponse(status_code=422, content={"detail": detail})
+
+    @app.exception_handler(Exception)
+    def internal_error(request: Request, error: Exception) -> JSONResponse:
+        """Anything that is not an input problem: log it here, tell the caller nothing about it."""
+        log.error("unhandled error on %s %s", request.method, request.url.path, exc_info=error)
+        return JSONResponse(status_code=500, content={"detail": "internal error"})
+
+    @app.get("/health", response_model=Health)
+    def health(request: Request) -> Health:
+        manifest = request.app.state.manifest
+        return Health(
+            status="ok",
+            sklearn_version=manifest["sklearn_version"],
+            git_commit=manifest["git_commit"],
+            models=manifest["families"],
+        )
+
+    @app.post("/rul/predict", response_model=RulResponse)
+    def rul_predict(body: RulRequest, request: Request, session: SessionDep) -> RulResponse:
+        if len(body.cycles) > settings.max_cycles:
+            raise HTTPException(422, f"at most {settings.max_cycles} cycles per request")
+        history = pd.DataFrame([row.model_dump() for row in body.cycles])
+        try:
+            result = request.app.state.rul.predict(history)
+        except InputError as error:
+            raise HTTPException(422, str(error)) from error
+        state = request.app.state
+        row = record_or_503(
+            session,
+            lambda: repository.save_rul_prediction(
+                session,
+                state.version_ids[manifest_module.RUL],
+                input_sha256(body),
+                int(history["cycle"].iloc[-1]),
+                result,
+            ),
+        )
+        return RulResponse(
+            id=row.id,
+            point=result.point,
+            interval=Interval(lower=result.lower, upper=result.upper, level=result.level),
+            lower_bound=result.lower,
+            method=result.method,
+            cycles_observed=result.cycles_observed,
+            model_version=state.manifest["families"][manifest_module.RUL]["version"],
+            notes=list(result.notes),
+        )
+
+    @app.post("/anomaly/score", response_model=AnomalyResponse)
+    def anomaly_score(
+        body: AnomalyRequest, request: Request, session: SessionDep
+    ) -> AnomalyResponse:
+        state = request.app.state
+        needed = state.anomaly.window_rows + 1
+        if len(body.rows) < needed:
+            raise HTTPException(
+                422,
+                f"a recording needs at least {needed} rows: the first {state.anomaly.window_rows} "
+                f"rows standardize it and are never scored, so {state.anomaly.window_rows} rows "
+                "would leave nothing to score",
+            )
+        if len(body.rows) > settings.max_rows:
+            raise HTTPException(422, f"at most {settings.max_rows} rows per request")
+        recording = pd.DataFrame([row.model_dump() for row in body.rows]).set_index("datetime")
+        try:
+            result = state.anomaly.score(recording)
+        except InputError as error:
+            raise HTTPException(422, str(error)) from error
+        segments = alarm_segments(result.alarms, result.scores)
+        run = record_or_503(
+            session,
+            lambda: repository.save_anomaly_run(
+                session,
+                state.version_ids[manifest_module.ANOMALY],
+                input_sha256(body),
+                len(body.rows),
+                result,
+                segments,
+            ),
+        )
+        return AnomalyResponse(
+            id=run.id,
+            n_rows=len(body.rows),
+            rows_not_scored=result.rows_not_scored,
+            threshold=result.threshold,
+            n_alarms=int(result.alarms.sum()),
+            scores=[
+                ScoredRow(datetime=t.to_pydatetime(), score=float(s), alarm=bool(a))
+                for t, s, a in zip(result.times, result.scores, result.alarms, strict=True)
+            ],
+            model_version=state.manifest["families"][manifest_module.ANOMALY]["version"],
+        )
+
+    @app.get("/predictions/{prediction_id}", response_model=PredictionRecord)
+    def get_prediction(prediction_id: uuid.UUID, session: SessionDep):
+        row = repository.get_prediction(session, prediction_id)
+        if row is None:
+            raise HTTPException(404, "no such prediction")
+        return PredictionRecord(
+            id=row.id,
+            created_at=row.created_at,
+            model_version=row.model_version,
+            cycles_observed=row.cycles_observed,
+            last_cycle=row.last_cycle,
+            input_sha256=row.input_sha256,
+            point=row.point,
+            interval=Interval(lower=row.interval_lower, upper=row.interval_upper, level=row.level),
+            method=row.method,
+            notes=row.notes,
+        )
+
+    @app.get("/anomaly/runs/{run_id}", response_model=AnomalyRunRecord)
+    def get_anomaly_run(run_id: uuid.UUID, session: SessionDep):
+        run = repository.get_run(session, run_id)
+        if run is None:
+            raise HTTPException(404, "no such run")
+        return AnomalyRunRecord.model_validate(run, from_attributes=True)
+
+    return app
+
+
+app = create_app()

@@ -1,4 +1,4 @@
-"""Build, validate and read the frozen cut points for FD001 selection (and later calibration).
+"""Build, validate and read the frozen cut points for FD001 selection and calibration.
 
 A test engine's recording stops before failure. To mimic that on a run-to-failure engine, a cut
 point c is a cycle number: the model sees cycles 1..c and must predict the true RUL, lifetime - c.
@@ -9,8 +9,11 @@ Draw rule "stratified_uniform" (decided 2026-12-15): the integers min_history..l
 into cuts_per_engine consecutive strata of near-equal size and one cycle is drawn uniformly
 inside each, so an engine's cuts are strictly increasing and spread over its life. Each draw is
 SHA-256 of "<seed>:<unit>:<j>" mapped to the stratum, like seeded_order in splits.py, so it does
-not depend on numpy or Python versions. (The reduction modulo the stratum size has a bias below
-1e-17 for strata of at most a few hundred cycles; it is accepted.)
+not depend on numpy or Python versions. Validation engines get five cuts each. Calibration
+engines get one each (one stratum, so uniform on min_history..lifetime), because conformal
+prediction needs independent calibration points. The two live in separate files. (The reduction
+modulo the stratum size has a bias below 1e-17 for strata of at most a few hundred cycles;
+it is accepted.)
 """
 
 from __future__ import annotations
@@ -29,6 +32,8 @@ CUTS_FILENAME = "cmapss_fd001_cuts.json"
 DRAW_RULE = "stratified_uniform"
 MIN_HISTORY = 30
 VALIDATION_CUTS_PER_ENGINE = 5
+CALIBRATION_CUTS_FILENAME = "cmapss_fd001_calibration_cuts.json"
+CALIBRATION_CUTS_PER_ENGINE = 1
 CUT_SPLITS: tuple[str, ...] = ("validation", "calibration")
 
 CutsFile = dict[str, Any]
