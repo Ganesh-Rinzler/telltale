@@ -230,3 +230,4 @@ data/raw/*
 mlruns/
 mlartifacts/
 models/
+*.db
