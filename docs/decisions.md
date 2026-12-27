@@ -326,3 +326,18 @@ Change and predict (a validation engine sent with 30 and with 150 cycles; nothin
 Change and predict (nothing run, `/anomaly/score` stays as it is):
 
 - **One row per scored row instead of one event per alarm segment: rows written for a 1,000-row recording with 3 alarm segments, and the effect on `GET /anomaly/runs/{id}`?** Before: 1 run row and 3 event rows, 4 rows (the `model_versions` row already exists). After: 1 run row and 1,000 score rows, 1,001 rows. The lookup would return 1,000 rows: a much larger, slower response, and storage growing with every recording, for scores that can be recomputed from the input anyway.
+
+### Stage 4
+
+Answers drafted with Claude's help and reviewed by Ganesh; the question captions in bold are Claude's. Numbers quoted are unreproduced until Ganesh reruns the scripts.
+
+#### TAT-75: RUL SHAP
+
+- **What does "base value" mean for this model, and why does it come from the fit engines only?** The base value is the model's average prediction over the training data, weighted by how many fit rows reach each leaf (103.85 cycles). It comes from the fit engines only because those are the rows the trees were trained on and store counts for; validation, calibration or test rows never enter it, so an explanation cannot leak held-out information.
+- **The contributions sum to -99.07 at the near-failure cut. What is that number the difference between?** It is the prediction at this cut (4.78) minus the base value (103.85): how far this engine's prediction is below the average prediction, split across the 64 features.
+- **Why can we say "the model leans on sensor 4 here" but not "sensor 4 is causing this engine to fail"?** SHAP describes how the model maps inputs to its output, not how the engine works. Sensor 4 may lead because it is a clean, correlated proxy for the same degradation that sensors 11 and 12 show; the model could swap to them with little loss. Causation would need physics or intervention on the engine, not a model's attribution.
+
+Change and predict (scratch copy, printed only; engine 44, cycle 192, `sensor_4__mean` replaced by its median over the fit rows):
+
+- **Predicted: clearly less than the SHAP value of -25.16, about +5 to +15, because the other degradation features keep the prediction low; the effect depends on the distance, but in steps, because trees are step functions.** Result (unreproduced): the prediction moved from 4.78 to 27.64, a change of **+22.86**, close to 25 and not clearly less. The step-function part held: moving the replacement value from the fit 75th percentile (0.153) to the median (-0.280) took the prediction from 5.52 to 27.64, and values on either side of that jump change it by about 1. The redundancy part held only weakly: replacing the four other top features alone gave +37.16 and all five +51.65, against 60.0 if the effects simply added, so they overlap by about 8 cycles. The cut's value (1.022) is above the fit 95th percentile (0.970), which is why the median is far away.
+

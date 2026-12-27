@@ -36,6 +36,7 @@ ANOMALY_CHECK_ROWS = 200
 class CheckInputs:
     rul_model: object
     rul_x: pd.DataFrame  # the 100 validation cuts
+    rul_true: np.ndarray  # true RUL at those cuts, same order
     forest: FittedForest
     anomaly_x: pd.DataFrame  # 200 validation rows, seeded (for this check only)
 
@@ -82,4 +83,4 @@ def load_check_inputs(
     pick = np.sort(
         np.random.default_rng(SEED).choice(len(pooled), size=ANOMALY_CHECK_ROWS, replace=False)
     )
-    return CheckInputs(bundle.point, rul_x, forest, pooled.iloc[pick])
+    return CheckInputs(bundle.point, rul_x, points.true_rul, forest, pooled.iloc[pick])
