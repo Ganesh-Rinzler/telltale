@@ -33,6 +33,7 @@ from telltale.serving.errors import InputError
 from telltale.serving.events import alarm_segments
 from telltale_api import repository
 from telltale_api.db import init_db, make_engine
+from telltale_api.migrate import MigrationRefused
 from telltale_api.schemas import (
     AnomalyRequest,
     AnomalyResponse,
@@ -116,7 +117,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 "service needs a database (a SQLite URL works for development)."
             )
         engine = make_engine(settings.database_url)
-        factory = init_db(engine)
+        try:
+            factory = init_db(engine)
+        except MigrationRefused as error:
+            engine.dispose()
+            raise StartupError(f"Refusing to start: {error}") from error
         with factory() as session:
             ids = {
                 kind: repository.ensure_model_version(

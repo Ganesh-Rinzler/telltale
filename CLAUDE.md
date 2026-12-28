@@ -54,7 +54,7 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 
 ```
 src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services) · explain/ (SHAP, deviation view, faithfulness)
-services/api/   FastAPI app and persistence (telltale_api)
+services/api/   FastAPI app and persistence (telltale_api); Alembic migrations in migrations/
 tests/          pytest; includes split-overlap and manifest-hash tests
 scripts/        dataset download scripts; thin wrappers that run selection and evaluation
 configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics

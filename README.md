@@ -81,7 +81,7 @@ Lower-bound rule (second use of the test set; report only, no verdict): acting o
 - The PASS is marginal and over-covering: 97 of 100 test engines against a 90% target, with one more covered engine a FAIL. It is a pass on a band, not evidence that coverage is 90%.
 - The PostgreSQL integration test is skipped in CI (it needs `TELLTALE_TEST_DATABASE_URL`); CI exercises the API on SQLite only.
 - Request size limits (1,000 cycles, 50,000 rows) are checked after the body has been parsed, so an oversized body is still read first.
-- There are no database migrations: tables are created at startup and never altered, so a schema change means dropping the development tables.
+- Migrations run inside the API process at startup. With several API replicas each would run them, so that needs a separate migration step first; the stack here runs one replica.
 - Alarm events are runs of consecutive alarmed rows, so one fault can appear as several events when a single row falls below the threshold.
 - Very large finite anomaly inputs are either rejected with 422 (when standardizing them overflows, which needs a scale below 1) or scored with 200 and a saturated score: the same score as any reading beyond the range the forest was fitted on, which may or may not exceed the alarm threshold. No magnitude bound was added. An out-of-training-range flag on the response is a Stage 4/5 candidate, to be designed on validation data.
 - The API's short-history note rests on validation only.
@@ -95,6 +95,8 @@ uv run python scripts/build_models.py      # refits and checks the models, write
 export TELLTALE_DATABASE_URL="sqlite://"   # PowerShell: $env:TELLTALE_DATABASE_URL = "sqlite://"
 uv run uvicorn telltale_api.main:app --app-dir services/api
 ```
+
+The database schema is managed by Alembic migrations in `services/api/migrations`; the API applies them itself at startup (and refuses a database it cannot trust), and `uv run alembic -c services/api/alembic.ini upgrade head` does the same by hand with `TELLTALE_DATABASE_URL` set. A development database made by the Stage 3 code (before migrations) is refused with instructions: mark it once with `uv run alembic -c services/api/alembic.ini stamp 0001`, or drop its tables.
 
 `sqlite://` is an in-memory database for trying it out (it is lost on exit). For PostgreSQL, use a `postgresql+psycopg://` URL as in [.env.example](.env.example), with your own password set in your shell; nothing reads `.env` for you. Endpoints: `GET /health`, `POST /rul/predict`, `POST /anomaly/score`, `GET /predictions/{id}`, `GET /anomaly/runs/{id}`; the interactive description is at `/docs`.
 
