@@ -8,11 +8,42 @@ create_all.
 
 from __future__ import annotations
 
+import re
+
 from sqlalchemy import Engine, create_engine
+from sqlalchemy.engine import make_url
+from sqlalchemy.exc import ArgumentError
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from telltale_api.migrate import upgrade_to_head
+
+HOST = re.compile(r"[A-Za-z0-9._-]+|[0-9A-Fa-f:.]+")  # a host name, an IPv4 or an IPv6 address
+
+
+class DatabaseUrlError(ValueError):
+    """The database URL cannot be right. The message never contains the URL or the password."""
+
+
+def check_database_url(url: str) -> None:
+    """Refuse a URL whose host part is not a host name, before any connection is tried.
+
+    The usual cause is a password with an @ in it: the URL then splits at the first @ and the
+    rest of the password becomes part of the host name. Nothing from the URL is quoted.
+    """
+    try:
+        parsed = make_url(url)
+    except ArgumentError:
+        raise DatabaseUrlError("the database URL cannot be parsed") from None
+    if parsed.get_backend_name() == "sqlite":
+        return
+    if not parsed.host or not HOST.fullmatch(parsed.host):
+        raise DatabaseUrlError(
+            "the host part of the database URL is not a valid host name. If the password "
+            "contains characters such as @ : / ? # or %, percent-encode it in the URL; with "
+            "Docker Compose use a password of letters and digits only. The URL and the "
+            "password are not shown."
+        )
 
 
 def make_engine(url: str) -> Engine:

@@ -44,7 +44,7 @@ from telltale.serving.explain import (
     check_row_indexes,
 )
 from telltale_api import repository
-from telltale_api.db import init_db, make_engine
+from telltale_api.db import DatabaseUrlError, check_database_url, init_db, make_engine
 from telltale_api.migrate import MigrationRefused
 from telltale_api.schemas import (
     AnomalyExplainRequest,
@@ -162,6 +162,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 f"Refusing to start: {ENV_VAR} is not set. Every prediction is recorded, so the "
                 "service needs a database (a SQLite URL works for development)."
             )
+        try:
+            check_database_url(settings.database_url)
+        except DatabaseUrlError as error:
+            raise StartupError(f"Refusing to start: {ENV_VAR}: {error}") from None
         engine = make_engine(settings.database_url)
         try:
             factory = init_db(engine)

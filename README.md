@@ -85,6 +85,7 @@ Lower-bound rule (second use of the test set; report only, no verdict): acting o
 - Alarm events are runs of consecutive alarmed rows, so one fault can appear as several events when a single row falls below the threshold.
 - Very large finite anomaly inputs are either rejected with 422 (when standardizing them overflows, which needs a scale below 1) or scored with 200 and a saturated score: the same score as any reading beyond the range the forest was fitted on, which may or may not exceed the alarm threshold. No magnitude bound was added. An out-of-training-range flag on the response is a Stage 4/5 candidate, to be designed on validation data.
 - The API's short-history note rests on validation only.
+- The API image is about 1 GB because `mlflow` (with `pyarrow`) is installed although the API never imports it; a separate dependency group for it is the Stage 5 option. A database password with an `@` or other URL characters must be percent-encoded (with Compose, letters and digits only); the service refuses such a URL at startup with a message that does not echo it.
 
 ## API
 
@@ -101,6 +102,19 @@ The database schema is managed by Alembic migrations in `services/api/migrations
 `sqlite://` is an in-memory database for trying it out (it is lost on exit). For PostgreSQL, use a `postgresql+psycopg://` URL as in [.env.example](.env.example), with your own password set in your shell; nothing reads `.env` for you. Endpoints: `GET /health`, `POST /rul/predict`, `POST /anomaly/score`, `GET /predictions/{id}`, `GET /anomaly/runs/{id}`, `POST /predictions/{id}/explain`, `POST /anomaly/runs/{id}/explain`; the interactive description is at `/docs`.
 
 **Explanations.** The two explain endpoints return TreeSHAP contributions (`tree_path_dependent`) for a stored prediction or for chosen rows of a stored run, plus the sensor-deviation view for the anomaly rows. They are computed on request and not stored, and the service keeps no histories, so the caller sends the same history or recording again: its SHA-256 must equal the recorded one (otherwise 409, with the first 12 characters of both hashes), and the record must come from the model version being served (otherwise 409). `row_indexes` (1 to 20 distinct positions in the rows sent, each a scored row, so not among the first 100) is required for runs. Every response says what the contributions do and do not show, and points to `reports/stage4_validation_faithfulness.md` for how far they were checked; read that report, not this paragraph, for the numbers. RUL contributions explain the point model only, not the interval. The normal ranges behind the deviation view are built from the SKAB training files by `build_models.py` and stored as `models/deviation_ranges.json` (listed in the manifest), so rerun `build_models.py` after updating.
+
+### Docker Compose
+
+One command runs the API and PostgreSQL together:
+
+```bash
+uv run python scripts/build_models.py        # once, on the host: writes models/ (needs the downloaded data)
+cp .env.example .env                         # then set POSTGRES_PASSWORD (URL-safe, e.g. openssl rand -hex 16)
+docker compose up --build
+curl http://127.0.0.1:8000/health
+```
+
+`db` is `postgres:17` with a named volume; `api` is built from [services/api/Dockerfile](services/api/Dockerfile) with the repository root as context. The image holds the code, `configs/` and the frozen `data/splits/` but no data and no models: `./models` is mounted read-only and the service checks it against its manifest at startup (it stops with the list of differences if the mount is missing or stale). The API waits for the database to be healthy, applies the migrations itself, and runs one worker as a non-root user with a read-only root filesystem and a 1 GB memory limit (the database 512 MB). The port is published on `127.0.0.1` only. The password lives in `.env`, which is gitignored; the container environment holds the database URL, which is acceptable for a local stack and not for a shared one. There is no restart policy on the API, so a refusal to start stays visible in `docker compose logs api`. `docker compose down -v` also deletes the database volume.
 
 ## How it works
 
