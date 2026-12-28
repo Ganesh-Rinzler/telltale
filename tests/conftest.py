@@ -23,6 +23,7 @@ from telltale.anomaly.prepare import prepare_files, sensors_only
 from telltale.anomaly.preprocess import fit_std_floor
 from telltale.data.cmapss import FEATURE_COLUMNS
 from telltale.data.skab import SENSOR_COLUMNS
+from telltale.explain.deviation import DeviationRanges, fit_ranges_from_training
 from telltale.rul.gbm_config import RulGbmConfig, write_gbm_config
 from telltale.rul.interval_config import RulIntervalsConfig, write_intervals_config
 from telltale.serving import manifest as manifest_module
@@ -48,6 +49,7 @@ class World:
     intervals: RulIntervalsConfig
     forest: FittedForest
     iforest: IForestConfig
+    ranges: DeviationRanges  # fitted on the synthetic training files
     recording: pd.DataFrame  # a SKAB-like file: datetime index, 8 sensors
 
     @property
@@ -150,6 +152,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
     prepared = prepare_files(frames, WINDOW_ROWS, floor)
     settings = IForestSettings(k=K, n_estimators=20, max_samples=64)
     forest = fit_iforest(prepared, settings)
+    ranges = fit_ranges_from_training(prepared, K, SENSORS)
     standardized, scored, _ = prepared["x/0"]
     threshold = float(np.quantile(iforest_scores(forest, standardized, scored), 0.9))
     iforest = IForestConfig(
@@ -184,7 +187,9 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
     ):
         _write_json(splits_dir / name, json.dumps({"synthetic": name}) + "\n")
 
-    write_models(models_dir, bundle, forest, configs_dir, splits_dir, "synthetic-commit", False)
+    write_models(
+        models_dir, bundle, forest, ranges, configs_dir, splits_dir, "synthetic-commit", False
+    )
     recording = make_recording(200, seed=99, shift_from=120)
     return World(
         root,
@@ -197,6 +202,7 @@ def world(tmp_path_factory: pytest.TempPathFactory) -> World:
         intervals,
         forest,
         iforest,
+        ranges,
         recording,
     )
 
@@ -219,5 +225,6 @@ def tampered(world: World, tmp_path: Path) -> World:
         world.intervals,
         world.forest,
         world.iforest,
+        world.ranges,
         world.recording,
     )

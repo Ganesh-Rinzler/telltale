@@ -10,6 +10,7 @@ from telltale.config import CONFIGS_DIR, MODELS_DIR, SPLITS_DIR
 
 ENV_VAR = "TELLTALE_DATABASE_URL"
 MAX_CYCLES = 1000  # longest accepted RUL history; the longest FD001 training engine is shorter
+MAX_EXPLAIN_ROWS = 20  # most rows one anomaly explain request may ask about
 MAX_ROWS = 50_000  # longest accepted SKAB recording; the real files have about a thousand rows
 
 

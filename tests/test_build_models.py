@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 
+from telltale.explain.deviation import read_ranges
 from telltale.serving import build
 from telltale.serving import manifest as m
 from telltale.serving import rul as rul_serving
@@ -12,7 +13,7 @@ from telltale.serving import rul as rul_serving
 
 def write(w, models_dir):
     return build.write_models(
-        models_dir, w.bundle, w.forest, w.configs_dir, w.splits_dir, "abc", True
+        models_dir, w.bundle, w.forest, w.ranges, w.configs_dir, w.splits_dir, "abc", True
     )
 
 
@@ -81,3 +82,32 @@ def test_the_iforest_config_check_finds_each_mismatch(world):
         "manifest_sha256" in p
         for p in build.check_iforest_config(c, **{**good, "manifest_sha": "f" * 64})
     )
+
+
+def test_the_ranges_file_is_written_listed_in_the_manifest_and_read_back_equal(world, tmp_path):
+    manifest = write(world, tmp_path / "models")
+    assert "deviation_ranges.json" in manifest["families"]["anomaly"]["artifacts"]
+    assert "deviation_ranges.json" not in manifest["families"]["rul"]["artifacts"]
+    back = read_ranges(tmp_path / "models" / "deviation_ranges.json")
+    assert back.lo.equals(world.ranges.lo) and back.hi.equals(world.ranges.hi)
+
+
+def test_a_ranges_file_that_does_not_read_back_equal_stops_the_write(world, tmp_path, monkeypatch):
+    out = tmp_path / "models"
+    real = build.deviation_module.write_ranges
+
+    def drifting(ranges, path):
+        real(replace(ranges, hi=ranges.hi + 1e-6), path)
+
+    monkeypatch.setattr(build.deviation_module, "write_ranges", drifting)
+    with pytest.raises(build.Refused, match="hi"):
+        write(world, out)
+    assert not out.exists() and not (tmp_path / "models.building").exists()
+
+
+def test_the_anomaly_version_depends_on_the_ranges_file(world, tmp_path):
+    first = write(world, tmp_path / "a")
+    drifted = replace(world, ranges=replace(world.ranges, hi=world.ranges.hi + 0.5))
+    second = write(drifted, tmp_path / "b")
+    assert first["families"]["anomaly"]["version"] != second["families"]["anomaly"]["version"]
+    assert first["families"]["rul"]["version"] == second["families"]["rul"]["version"]
