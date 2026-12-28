@@ -228,3 +228,48 @@ def tampered(world: World, tmp_path: Path) -> World:
         world.ranges,
         world.recording,
     )
+
+
+@dataclass(frozen=True)
+class NarrativeWorld:
+    """Services, evidence and the pieces that made it, all from the synthetic world."""
+
+    rul_result: object
+    rul_explanation: object
+    anomaly_rows: list  # AnomalyRowExplanation of two rows of the recording
+    threshold: float
+    base_score: float
+    rul_evidence: dict
+    anomaly_evidence: dict
+    rul_explain: object
+    anomaly_explain: object
+
+
+@pytest.fixture(scope="session")
+def narrative_world(world: World) -> NarrativeWorld:
+    from telltale.narrative.evidence import TOP_N, anomaly_evidence, rul_evidence
+    from telltale.serving.anomaly import AnomalyService
+    from telltale.serving.explain import AnomalyExplainService, RulExplainService
+    from telltale.serving.rul import RulService
+
+    rul = RulService(world.bundle, world.gbm, world.intervals)
+    rul_explain = RulExplainService(rul)
+    anomaly = AnomalyService(world.forest, world.iforest)
+    anomaly_explain = AnomalyExplainService(anomaly, world.ranges)
+    engine = world.frame[(world.frame["unit"] == 1) & (world.frame["cycle"] <= 50)]
+    history = engine[["cycle", *FEATURE_COLUMNS]].reset_index(drop=True)
+    result, explanation = rul.predict(history), rul_explain.explain(history, TOP_N)
+    explained = anomaly_explain.explain(world.recording, [125, 130], TOP_N)
+    return NarrativeWorld(
+        result,
+        explanation,
+        explained.rows,
+        explained.threshold,
+        explained.base_score,
+        rul_evidence(result, explanation),
+        anomaly_evidence(
+            explained.rows[0], explained.threshold, len(SENSORS), explained.base_score
+        ),
+        rul_explain,
+        anomaly_explain,
+    )

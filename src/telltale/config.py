@@ -23,5 +23,10 @@ MODELS_DIR: Path = Path(os.environ.get("TELLTALE_MODELS_DIR") or PROJECT_ROOT / 
 # Local MLflow store: SQLite database and artifacts, gitignored.
 MLRUNS_DIR: Path = PROJECT_ROOT / "mlruns"
 
+# LLM response caches: eval/ is committed (the evaluation replays from it); runtime/ is gitignored.
+LLM_CACHE_EVAL_DIR: Path = PROJECT_ROOT / "llm_cache" / "eval"
+LLM_CACHE_RUNTIME_DIR: Path = PROJECT_ROOT / "llm_cache" / "runtime"
+NARRATIVE_CACHE_FILE = "narratives.jsonl"
+
 SKAB_RAW_DIR: Path = RAW_DATA_DIR / "skab"
 CMAPSS_RAW_DIR: Path = RAW_DATA_DIR / "cmapss"
