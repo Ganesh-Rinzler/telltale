@@ -124,8 +124,8 @@ class RulService:
         lower, upper, _ = conformal.cqr_intervals(low, high, self.q)
         return RulBatch(point, lower, upper)
 
-    def predict(self, history: pd.DataFrame) -> RulResult:
-        """history: one engine, columns cycle and the feature columns, cycles 1..n in order."""
+    def features(self, history: pd.DataFrame) -> pd.DataFrame:
+        """The window features of the last cycle of history (one row), as predict uses them."""
         spec = self.bundle.spec
         columns = list(spec.columns)
         mean = np.array([spec.mean[c] for c in columns])
@@ -137,7 +137,11 @@ class RulService:
             features = transform(history.assign(unit=0), spec, self.k).iloc[[-1]]
         if not np.isfinite(features.to_numpy()).all():
             raise InputError("sensor values are too large to compute the window features")
-        batch = self.from_features(features)
+        return features
+
+    def predict(self, history: pd.DataFrame) -> RulResult:
+        """history: one engine, columns cycle and the feature columns, cycles 1..n in order."""
+        batch = self.from_features(self.features(history))
         observed = len(history)
         notes = (SHORT_HISTORY_NOTE,) if observed <= SHORT_HISTORY_CYCLES else ()
         return RulResult(

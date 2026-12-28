@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import uuid
 from collections.abc import Iterator
 from contextlib import asynccontextmanager
@@ -24,6 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from telltale.anomaly.iforest_config import read_iforest_config
+from telltale.explain.deviation import read_ranges
 from telltale.rul.gbm_config import read_gbm_config
 from telltale.rul.interval_config import read_intervals_config
 from telltale.serving import anomaly as anomaly_serving
@@ -31,22 +33,50 @@ from telltale.serving import manifest as manifest_module
 from telltale.serving import rul as rul_serving
 from telltale.serving.errors import InputError
 from telltale.serving.events import alarm_segments
+from telltale.serving.explain import (
+    ANOMALY_METHOD,
+    ANOMALY_UNITS,
+    DEVIATION_CONVENTION,
+    RUL_METHOD,
+    RUL_UNITS,
+    AnomalyExplainService,
+    RulExplainService,
+    check_row_indexes,
+)
 from telltale_api import repository
-from telltale_api.db import init_db, make_engine
+from telltale_api.db import DatabaseUrlError, check_database_url, init_db, make_engine
+from telltale_api.migrate import MigrationRefused
 from telltale_api.schemas import (
+    AnomalyExplainRequest,
+    AnomalyExplainResponse,
+    AnomalyFeatureContribution,
     AnomalyRequest,
     AnomalyResponse,
+    AnomalyRowExplanationOut,
     AnomalyRunRecord,
+    AnomalySensorContribution,
+    DeviationView,
     Health,
     Interval,
+    OutsideSensor,
     PredictionRecord,
+    RulExplainRequest,
+    RulExplainResponse,
+    RulFeatureContribution,
     RulRequest,
     RulResponse,
     ScoredRow,
+    SensorContribution,
 )
 from telltale_api.settings import ENV_VAR, Settings
 
 log = logging.getLogger("telltale_api")
+RECOMPUTE_TOLERANCE = 1e-9  # a recomputed value must equal the stored one this closely
+HASH_PREFIX = 12  # hex characters of a hash shown in an error
+
+
+class ExplainMismatch(RuntimeError):
+    """An explanation recomputed from a matching version and history disagrees with the record."""
 
 
 class StartupError(RuntimeError):
@@ -83,6 +113,23 @@ def input_sha256(body) -> str:
     return hashlib.sha256(body.model_dump_json().encode("utf-8")).hexdigest()
 
 
+def check_record_matches(record_version: str, served: str, stored_sha: str, sent_sha: str) -> None:
+    """409 if the record was made by another model version, or the history sent is not the
+    recorded one. Version first: if it differs, no history can make the explanation right."""
+    if record_version != served:
+        raise HTTPException(
+            409,
+            f"this record was made by model version {record_version}; this service serves "
+            f"{served}, so it cannot be explained here",
+        )
+    if sent_sha != stored_sha:
+        raise HTTPException(
+            409,
+            "the input sent is not the one recorded (recorded hash "
+            f"{stored_sha[:HASH_PREFIX]}..., sent hash {sent_sha[:HASH_PREFIX]}...)",
+        )
+
+
 def get_session(request: Request) -> Iterator[Session]:
     with request.app.state.session_factory() as session:
         yield session
@@ -115,8 +162,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 f"Refusing to start: {ENV_VAR} is not set. Every prediction is recorded, so the "
                 "service needs a database (a SQLite URL works for development)."
             )
+        try:
+            check_database_url(settings.database_url)
+        except DatabaseUrlError as error:
+            raise StartupError(f"Refusing to start: {ENV_VAR}: {error}") from None
         engine = make_engine(settings.database_url)
-        factory = init_db(engine)
+        try:
+            factory = init_db(engine)
+        except MigrationRefused as error:
+            engine.dispose()
+            raise StartupError(f"Refusing to start: {error}") from error
         with factory() as session:
             ids = {
                 kind: repository.ensure_model_version(
@@ -130,6 +185,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             }
             session.commit()
         app.state.manifest, app.state.rul, app.state.anomaly = manifest, rul, anomaly
+        app.state.rul_explain = RulExplainService(rul)
+        app.state.anomaly_explain = AnomalyExplainService(
+            anomaly, read_ranges(settings.models_dir / anomaly_serving.RANGES_FILE)
+        )
         app.state.session_factory, app.state.version_ids = factory, ids
         try:
             yield
@@ -263,6 +322,117 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if run is None:
             raise HTTPException(404, "no such run")
         return AnomalyRunRecord.model_validate(run, from_attributes=True)
+
+    @app.post("/predictions/{prediction_id}/explain", response_model=RulExplainResponse)
+    def explain_prediction(
+        prediction_id: uuid.UUID, body: RulExplainRequest, request: Request, session: SessionDep
+    ) -> RulExplainResponse:
+        """Explain a stored prediction. The history is sent again (none is stored) and must
+        hash to the recorded value; nothing is written."""
+        if len(body.cycles) > settings.max_cycles:
+            raise HTTPException(422, f"at most {settings.max_cycles} cycles per request")
+        row = repository.get_prediction(session, prediction_id)
+        if row is None:
+            raise HTTPException(404, "no such prediction")
+        state = request.app.state
+        version = state.manifest["families"][manifest_module.RUL]["version"]
+        check_record_matches(
+            row.model_version.version,
+            version,
+            row.input_sha256,
+            input_sha256(RulRequest(cycles=body.cycles)),
+        )
+        history = pd.DataFrame([c.model_dump() for c in body.cycles])
+        try:
+            result = state.rul_explain.explain(history, body.top_n)
+        except InputError as error:
+            raise HTTPException(422, str(error)) from error
+        if not math.isclose(result.point, row.point, rel_tol=RECOMPUTE_TOLERANCE, abs_tol=1e-9):
+            raise ExplainMismatch(
+                f"prediction {prediction_id}: recomputed point {result.point!r}, "
+                f"stored {row.point!r}"
+            )
+        return RulExplainResponse(
+            prediction_id=row.id,
+            model_version=version,
+            method=RUL_METHOD,
+            units=RUL_UNITS,
+            point=result.point,
+            base_value=result.base_value,
+            features=[RulFeatureContribution(**vars(f)) for f in result.features],
+            other_contribution=result.other_contribution,
+            n_other=result.n_other,
+            sensors=[SensorContribution(sensor=n, contribution=v) for n, v in result.sensors],
+            interval=Interval(lower=row.interval_lower, upper=row.interval_upper, level=row.level),
+            notes=list(result.notes),
+        )
+
+    @app.post("/anomaly/runs/{run_id}/explain", response_model=AnomalyExplainResponse)
+    def explain_anomaly_run(
+        run_id: uuid.UUID, body: AnomalyExplainRequest, request: Request, session: SessionDep
+    ) -> AnomalyExplainResponse:
+        """Explain chosen scored rows of a stored run. The recording is sent again (none is
+        stored) and must hash to the recorded value; nothing is written."""
+        state = request.app.state
+        window = state.anomaly.window_rows
+        if len(body.rows) <= window:
+            raise HTTPException(422, f"a recording needs at least {window + 1} rows")
+        if len(body.rows) > settings.max_rows:
+            raise HTTPException(422, f"at most {settings.max_rows} rows per request")
+        try:
+            check_row_indexes(body.row_indexes, len(body.rows), window)
+        except InputError as error:
+            raise HTTPException(422, str(error)) from error
+        run = repository.get_run(session, run_id)
+        if run is None:
+            raise HTTPException(404, "no such run")
+        version = state.manifest["families"][manifest_module.ANOMALY]["version"]
+        check_record_matches(
+            run.model_version.version,
+            version,
+            run.input_sha256,
+            input_sha256(AnomalyRequest(rows=body.rows)),
+        )
+        recording = pd.DataFrame([r.model_dump() for r in body.rows]).set_index("datetime")
+        try:
+            result = state.anomaly_explain.explain(recording, body.row_indexes, body.top_n)
+        except InputError as error:
+            raise HTTPException(422, str(error)) from error
+        if result.n_alarm_rows != run.n_alarm_rows or not math.isclose(
+            result.threshold, run.threshold, rel_tol=RECOMPUTE_TOLERANCE
+        ):
+            raise ExplainMismatch(
+                f"run {run_id}: recomputed {result.n_alarm_rows} alarm rows at threshold "
+                f"{result.threshold!r}, stored {run.n_alarm_rows} at {run.threshold!r}"
+            )
+        return AnomalyExplainResponse(
+            run_id=run.id,
+            model_version=version,
+            threshold=result.threshold,
+            base_score=result.base_score,
+            method=ANOMALY_METHOD,
+            units=ANOMALY_UNITS,
+            rows=[
+                AnomalyRowExplanationOut(
+                    row_index=r.row_index,
+                    datetime=r.time.to_pydatetime(),
+                    score=r.score,
+                    alarm=r.alarm,
+                    rescale_flag=r.rescale_flag,
+                    features=[AnomalyFeatureContribution(**vars(f)) for f in r.features],
+                    other_contribution=r.other_contribution,
+                    n_other=r.n_other,
+                    sensors=[AnomalySensorContribution(**vars(x)) for x in r.sensors],
+                    deviation=DeviationView(
+                        outside=[OutsideSensor(sensor=n, deviation=v) for n, v in r.outside],
+                        n_inside=r.n_inside,
+                    ),
+                )
+                for r in result.rows
+            ],
+            deviation_convention=DEVIATION_CONVENTION,
+            notes=list(result.notes),
+        )
 
     return app
 

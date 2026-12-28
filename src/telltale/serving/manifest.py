@@ -46,7 +46,7 @@ FAMILIES: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
     ANOMALY: {
-        "artifacts": ("iforest.joblib",),
+        "artifacts": ("iforest.joblib", "deviation_ranges.json"),
         "configs": ("iforest.json",),
         "splits": ("skab.json",),
     },

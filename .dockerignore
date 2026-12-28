@@ -1,0 +1,19 @@
+# The image holds code, configs and the frozen splits only.
+.git
+.github
+.venv
+.env
+.env.*
+!.env.example
+__pycache__
+*.py[cod]
+.pytest_cache
+.ruff_cache
+data/raw
+mlruns
+models
+notebooks
+reports
+tests
+docs
+dev.db

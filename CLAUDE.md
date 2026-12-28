@@ -53,8 +53,8 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ## Repo layout
 
 ```
-src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services) · explain/ (SHAP, deviation view, faithfulness)
-services/api/   FastAPI app and persistence (telltale_api)
+src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services, explanation services) · explain/ (SHAP, deviation view, faithfulness)
+services/api/   FastAPI app and persistence (telltale_api); Alembic migrations in migrations/; Dockerfile
 tests/          pytest; includes split-overlap and manifest-hash tests
 scripts/        dataset download scripts; thin wrappers that run selection and evaluation
 configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
@@ -63,10 +63,11 @@ models/         gitignored; built by scripts/build_models.py for the API
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
+docker-compose.yml  API + PostgreSQL (docker compose up); .env.example, .dockerignore at the root
 docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
 
-Folders for later stages (`frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
+Folders for later stages (`frontend/`, `infra/`) are created only in the stage that needs them.
 
 ## Commands
 

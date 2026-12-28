@@ -1,12 +1,16 @@
-"""The same round trips against a real PostgreSQL. Runs only when TELLTALE_TEST_DATABASE_URL is set.
+"""The same round trips against a real PostgreSQL. Runs when TELLTALE_TEST_DATABASE_URL is set.
 
 It works inside a schema of its own (search_path), created for the run and dropped afterwards, so
-it never touches the tables of a development database. It skips in CI, where the variable is not
-set. Start a local PostgreSQL as described in docs/plans/23-12-2026_plan_api-persistence.md.
+it never touches the tables of a development database. Locally the tests skip when the variable
+is not set (start a throwaway postgres:17 container and point it at that); in CI the workflow
+provides a PostgreSQL service and the guard test below fails if the variable is missing there, so
+a broken service cannot quietly turn these tests back into skips. The migration tests against
+PostgreSQL are in test_migrations.py and use the same variable.
 """
 
 import os
 import uuid
+from collections.abc import Mapping
 from dataclasses import replace
 
 import pytest
@@ -19,8 +23,39 @@ from telltale_api.main import create_app
 from telltale_api.tables import ModelVersion
 from test_api import cycles_payload, rows_payload
 
-URL = os.environ.get("TELLTALE_TEST_DATABASE_URL")
-pytestmark = pytest.mark.skipif(not URL, reason="TELLTALE_TEST_DATABASE_URL is not set")
+ENV_VAR = "TELLTALE_TEST_DATABASE_URL"
+URL = os.environ.get(ENV_VAR)
+needs_postgres = pytest.mark.skipif(not URL, reason=f"{ENV_VAR} is not set")
+
+
+def ci_database_problem(env: Mapping[str, str]) -> str | None:
+    """A problem message when running in CI without the PostgreSQL URL, else None."""
+    if env.get("CI") and not env.get(ENV_VAR):
+        return (
+            f"CI is set but {ENV_VAR} is not: the PostgreSQL tests would be skipped. "
+            "Check the postgres service container and the Test step of the workflow."
+        )
+    return None
+
+
+def test_ci_does_not_skip_the_postgresql_tests():
+    problem = ci_database_problem(os.environ)
+    if problem:
+        pytest.fail(problem)
+
+
+@pytest.mark.parametrize(
+    ("env", "fails"),
+    [
+        ({}, False),  # a developer machine: skipping is allowed
+        ({"CI": "true"}, True),
+        ({"CI": "true", ENV_VAR: ""}, True),
+        ({"CI": "true", ENV_VAR: "postgresql+psycopg://x"}, False),
+        ({ENV_VAR: "postgresql+psycopg://x"}, False),
+    ],
+)
+def test_the_ci_guard_fails_only_in_ci_without_the_url(env, fails):
+    assert (ci_database_problem(env) is not None) is fails
 
 
 @pytest.fixture
@@ -36,6 +71,7 @@ def schema_url():
     admin.dispose()
 
 
+@needs_postgres
 def test_both_endpoints_round_trip_on_postgresql(world, schema_url):
     app = create_app(replace(world.settings, database_url=schema_url))
     with TestClient(app) as client:
@@ -53,6 +89,7 @@ def test_both_endpoints_round_trip_on_postgresql(world, schema_url):
             assert session.query(ModelVersion).count() == 2
 
 
+@needs_postgres
 def test_the_model_version_is_unique_per_kind_on_postgresql(world, schema_url):
     app = create_app(replace(world.settings, database_url=schema_url))
     with TestClient(app):
@@ -73,6 +110,7 @@ def test_the_model_version_is_unique_per_kind_on_postgresql(world, schema_url):
             session.rollback()
 
 
+@needs_postgres
 def test_restarting_does_not_duplicate_versions_on_postgresql(world, schema_url):
     settings = replace(world.settings, database_url=schema_url)
     for _ in range(2):
@@ -82,3 +120,29 @@ def test_restarting_does_not_duplicate_versions_on_postgresql(world, schema_url)
     with TestClient(app):
         with Session(app.state.session_factory.kw["bind"]) as session:
             assert session.query(ModelVersion).count() == 2
+
+
+@needs_postgres
+def test_both_explain_endpoints_round_trip_on_postgresql(world, schema_url):
+    app = create_app(replace(world.settings, database_url=schema_url))
+    with TestClient(app) as client:
+        body = cycles_payload(world, upto=40)
+        rul = client.post("/rul/predict", json=body).json()
+        explained = client.post(f"/predictions/{rul['id']}/explain", json={**body, "top_n": 5})
+        assert explained.status_code == 200
+        out = explained.json()
+        total = out["base_value"] + sum(f["contribution"] for f in out["features"])
+        assert total + out["other_contribution"] == pytest.approx(rul["point"], abs=1e-6)
+        changed = {**body, "cycles": body["cycles"][:-1]}
+        assert client.post(f"/predictions/{rul['id']}/explain", json=changed).status_code == 409
+
+        recording = rows_payload(world)
+        run = client.post("/anomaly/score", json=recording).json()
+        rows = [world.iforest.window_rows, 125]
+        response = client.post(
+            f"/anomaly/runs/{run['id']}/explain", json={**recording, "row_indexes": rows}
+        )
+        assert response.status_code == 200
+        assert [r["row_index"] for r in response.json()["rows"]] == rows
+        listed = run["scores"][125 - world.iforest.window_rows]["score"]
+        assert response.json()["rows"][1]["score"] == listed

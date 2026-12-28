@@ -16,8 +16,11 @@ at 0 are listed as inside the normal range and not ranked. If all are inside, no
 
 from __future__ import annotations
 
+import json
+import math
 from collections.abc import Mapping
 from dataclasses import dataclass
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -27,6 +30,8 @@ from telltale.anomaly.prepare import PreparedFile
 
 LOWER_PERCENTILE = 0.5
 UPPER_PERCENTILE = 99.5
+RANGES_FORMAT = 1
+RANGES_TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True)
@@ -90,3 +95,56 @@ def ranked_outside(row: pd.Series, n: int | None = None) -> list[tuple[str, floa
 def inside(row: pd.Series) -> list[str]:
     """Sensors at 0, i.e. inside their normal range."""
     return [str(name) for name, v in row.items() if v == 0.0]
+
+
+# --- the ranges as a file, so the service needs no training data ---
+
+
+def write_ranges(ranges: DeviationRanges, path: Path) -> None:
+    """Write the ranges as plain JSON (no pickle), LF line ends, so the file hash is stable."""
+    doc = {
+        "format": RANGES_FORMAT,
+        "lower_percentile": ranges.lower_percentile,
+        "upper_percentile": ranges.upper_percentile,
+        "n_rows": ranges.n_rows,
+        "sensors": {
+            str(name): {"lo": float(ranges.lo[name]), "hi": float(ranges.hi[name])}
+            for name in ranges.lo.index
+        },
+    }
+    Path(path).write_text(json.dumps(doc, indent=2) + "\n", encoding="utf-8", newline="\n")
+
+
+def read_ranges(path: Path) -> DeviationRanges:
+    """Read a ranges file; ValueError if it is not shaped as write_ranges writes it."""
+    doc = json.loads(Path(path).read_text(encoding="utf-8"))
+    sensors = doc.get("sensors") if isinstance(doc, dict) else None
+    if doc.get("format") != RANGES_FORMAT or not isinstance(sensors, dict) or not sensors:
+        raise ValueError(f"{path} is not a format {RANGES_FORMAT} deviation ranges file.")
+    lo = pd.Series({name: float(v["lo"]) for name, v in sensors.items()})
+    hi = pd.Series({name: float(v["hi"]) for name, v in sensors.items()})
+    if not (np.isfinite(lo) & np.isfinite(hi) & (hi > lo)).all():
+        raise ValueError(f"{path}: every sensor needs finite bounds with lo below hi.")
+    return DeviationRanges(
+        lo, hi, int(doc["n_rows"]), float(doc["lower_percentile"]), float(doc["upper_percentile"])
+    )
+
+
+def ranges_differences(
+    a: DeviationRanges, b: DeviationRanges, tolerance: float = RANGES_TOLERANCE
+) -> list[str]:
+    """Every way two sets of ranges differ (absolute tolerance on bounds); empty if none."""
+    problems = []
+    if list(a.lo.index) != list(b.lo.index):
+        return [f"sensors differ: {list(a.lo.index)} against {list(b.lo.index)}"]
+    if (a.n_rows, a.lower_percentile, a.upper_percentile) != (
+        b.n_rows,
+        b.lower_percentile,
+        b.upper_percentile,
+    ):
+        problems.append("row count or percentiles differ")
+    for name in a.lo.index:
+        for label, x, y in (("lo", a.lo[name], b.lo[name]), ("hi", a.hi[name], b.hi[name])):
+            if not math.isclose(x, y, rel_tol=0.0, abs_tol=tolerance):
+                problems.append(f"{name} {label}: {x!r} against {y!r}")
+    return problems

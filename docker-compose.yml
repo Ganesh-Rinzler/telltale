@@ -1,0 +1,58 @@
+# One command: docker compose up --build   (after copying .env.example to .env and building the
+# models on the host: uv run python scripts/build_models.py).
+# The API waits for PostgreSQL to be healthy, applies the migrations itself at startup, and
+# refuses to start if ./models does not match its manifest.
+
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: telltale
+      POSTGRES_DB: telltale
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env (copy .env.example)}
+    volumes:
+      - telltale-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telltale -d telltale"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    mem_limit: 512m
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: services/api/Dockerfile
+    environment:
+      TELLTALE_DATABASE_URL: postgresql+psycopg://telltale:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}@db:5432/telltale
+      TELLTALE_MODELS_DIR: /app/models
+    volumes:
+      - ./models:/app/models:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8000:8000"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request as u; u.urlopen('http://127.0.0.1:8000/health', timeout=3)"
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+    mem_limit: 1g
+    # No restart policy: a refusal to start (wrong models, bad database) should stay visible.
+
+volumes:
+  telltale-pgdata:

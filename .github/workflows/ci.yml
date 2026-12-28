@@ -16,6 +16,22 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-latest
+    # A throwaway PostgreSQL, same major version as docker-compose.yml. The password is a literal
+    # on purpose: this container exists only for this job and is reachable only from it.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: telltale
+          POSTGRES_PASSWORD: ci-only-not-a-secret
+          POSTGRES_DB: telltale_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U telltale -d telltale_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
     steps:
       - uses: actions/checkout@v7
 
@@ -33,7 +49,15 @@ jobs:
       - name: Format
         run: uv run ruff format --check .
 
+      # Checks that the Compose file parses and interpolates. The stack itself is not started
+      # here: the models need raw data, which CI does not have.
+      - name: Compose file
+        run: cp .env.example .env && docker compose config --quiet
+
       # Raw data is not downloaded here: raw-data checks skip with a reason (listed by -rs);
-      # frozen-manifest checks run.
+      # frozen-manifest checks run. The PostgreSQL tests run against the service container above;
+      # tests/test_api_postgres.py fails if CI is set and the URL is missing, so they cannot skip.
       - name: Test
+        env:
+          TELLTALE_TEST_DATABASE_URL: postgresql+psycopg://telltale:ci-only-not-a-secret@127.0.0.1:5432/telltale_test
         run: uv run pytest -rs

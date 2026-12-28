@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from dataclasses import replace
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -12,7 +15,10 @@ from telltale.explain.deviation import (
     fit_ranges,
     fit_ranges_from_training,
     inside,
+    ranges_differences,
     ranked_outside,
+    read_ranges,
+    write_ranges,
 )
 
 SENSORS = ["a", "b", "c"]
@@ -106,3 +112,43 @@ def test_ranges_come_from_the_normal_rows_of_the_given_training_files_only():
     std, scored, labels = altered["x/0"]
     altered["x/0"] = (std + 5.0, scored, labels)
     assert not fit_ranges_from_training(altered, 10, sensors).hi.equals(ranges.hi)
+
+
+# --- the ranges as a file ---
+
+
+def test_ranges_survive_a_round_trip_through_the_file_exactly(tmp_path):
+    ranges, _ = _ranges()
+    write_ranges(ranges, tmp_path / "r.json")
+    back = read_ranges(tmp_path / "r.json")
+    assert back.lo.equals(ranges.lo) and back.hi.equals(ranges.hi)
+    assert (back.n_rows, back.lower_percentile, back.upper_percentile) == (2000, 0.5, 99.5)
+    assert ranges_differences(ranges, back, tolerance=0.0) == []
+
+
+def test_the_file_is_plain_json_with_lf_line_ends(tmp_path):
+    ranges, _ = _ranges()
+    write_ranges(ranges, tmp_path / "r.json")
+    raw = (tmp_path / "r.json").read_bytes()
+    assert b"\r" not in raw and raw.endswith(b"}\n")
+    assert list(json.loads(raw)["sensors"]) == SENSORS
+
+
+def test_a_ranges_file_that_is_not_in_the_expected_shape_is_refused(tmp_path):
+    for text in ('{"format": 2, "sensors": {"a": {"lo": 0, "hi": 1}}}', '{"format": 1}'):
+        (tmp_path / "r.json").write_text(text, encoding="utf-8")
+        with pytest.raises(ValueError, match="deviation ranges"):
+            read_ranges(tmp_path / "r.json")
+    bad = {"format": 1, "n_rows": 1, "lower_percentile": 0.5, "upper_percentile": 99.5}
+    bad["sensors"] = {"a": {"lo": 1.0, "hi": 1.0}}
+    (tmp_path / "r.json").write_text(json.dumps(bad), encoding="utf-8")
+    with pytest.raises(ValueError, match="lo below hi"):
+        read_ranges(tmp_path / "r.json")
+
+
+def test_differences_name_the_sensor_and_the_bound():
+    ranges, _ = _ranges()
+    moved = replace(ranges, hi=ranges.hi + pd.Series({"b": 1e-6, "a": 0.0, "c": 0.0}))
+    (problem,) = ranges_differences(ranges, moved)
+    assert problem.startswith("b hi")
+    assert ranges_differences(ranges, moved, tolerance=1e-3) == []
