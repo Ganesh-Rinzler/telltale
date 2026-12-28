@@ -79,7 +79,7 @@ Lower-bound rule (second use of the test set; report only, no verdict): acting o
 **Known limitations (Stage 3).**
 
 - The PASS is marginal and over-covering: 97 of 100 test engines against a 90% target, with one more covered engine a FAIL. It is a pass on a band, not evidence that coverage is 90%.
-- The PostgreSQL integration test is skipped in CI (it needs `TELLTALE_TEST_DATABASE_URL`); CI exercises the API on SQLite only.
+- Explanations are computed on request and not stored, so the caller must send the history or recording again (it is checked against the recorded hash). The Compose stack is verified by hand, not in CI (CI only checks that the file parses): the models need raw data that CI does not have. Faithfulness of the SHAP rankings was checked on validation data at column level and is weaker at sensor level (see [reports/stage4_validation_faithfulness.md](reports/stage4_validation_faithfulness.md)).
 - Request size limits (1,000 cycles, 50,000 rows) are checked after the body has been parsed, so an oversized body is still read first.
 - Migrations run inside the API process at startup. With several API replicas each would run them, so that needs a separate migration step first; the stack here runs one replica.
 - Alarm events are runs of consecutive alarmed rows, so one fault can appear as several events when a single row falls below the threshold.

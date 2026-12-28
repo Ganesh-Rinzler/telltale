@@ -233,6 +233,9 @@ $$
 - **Hypotheses:**
     - H4.1 The top-3 SHAP features move the RUL prediction several times more than random features.
     - H4.2 Unchecked LLM narratives sometimes misstate numbers; the checker catches them.
+- **Changes during this stage** (tickets added after the plan was set; reasons in [decisions.md](decisions.md)):
+    - TAT-78 Explain API and Compose, with TAT-79 Alembic migrations (the database schema is now changed only by migrations), TAT-80 explain endpoints, TAT-81 Docker Compose for the API and PostgreSQL, TAT-82 PostgreSQL tests in CI instead of skipping them. Docker Compose was already in the methods above; the others were added.
+    - Explanations are computed on request and not stored (decisions: "Explanations are computed on request, not stored"), which departs from the Database row of the components table, where explanations are listed among the stored things. If a later stage needs cached evidence it adds a table through a migration.
 
 ### Stage 5 — What-if and product polish (weeks 7–8)
 
