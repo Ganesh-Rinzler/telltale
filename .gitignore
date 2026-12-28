@@ -231,3 +231,6 @@ mlruns/
 mlartifacts/
 models/
 *.db
+
+# LLM responses the API caches while running (llm_cache/eval/ is committed)
+llm_cache/runtime/

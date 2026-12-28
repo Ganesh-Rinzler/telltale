@@ -53,13 +53,14 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ## Repo layout
 
 ```
-src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services, explanation services) · explain/ (SHAP, deviation view, faithfulness)
+src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services, explanation services) · explain/ (SHAP, deviation view, faithfulness) · narrative/ (LLM interface and cache, evidence, checker)
 services/api/   FastAPI app and persistence (telltale_api); Alembic migrations in migrations/; Dockerfile
 tests/          pytest; includes split-overlap and manifest-hash tests
 scripts/        dataset download scripts; thin wrappers that run selection and evaluation
 configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
 reports/        one-time test reports and validation reports; never edited after the run
 models/         gitignored; built by scripts/build_models.py for the API
+llm_cache/      eval/ committed (cached LLM responses of the evaluation); runtime/ gitignored
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
