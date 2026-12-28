@@ -1,0 +1,96 @@
+"""Run the frozen narrative checker over the cached development narratives and count by rule.
+
+Usage:
+    uv run python scripts/check_dev_narratives.py [--cache llm_cache/eval/narratives.jsonl]
+
+Reads only the cache (no Ollama, no data files). For every cached response it takes the evidence
+from the prompt, runs telltale.narrative.checker, and prints: rejected and accepted, the number
+of narratives with each rule, the same by model and kind of point, how many sentences the
+direction and statistic rules could and could not check, and the SHA-256 of checker.py (the
+frozen file). It chooses nothing and writes nothing. Counts printed are unreproduced until you
+rerun this and get the same numbers.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import sys
+from collections import Counter
+from pathlib import Path
+
+from telltale.config import LLM_CACHE_EVAL_DIR, NARRATIVE_CACHE_FILE
+from telltale.narrative import checker
+from telltale.narrative.candidates import CANDIDATES
+from telltale.narrative.prompt import USER_PREFIX
+
+LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
+
+
+def read_rows(path: Path) -> list[tuple[str, str, str, checker.Verdict]]:
+    """(model letter, kind, text, verdict) for every cache entry, in file order."""
+    rows = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        entry = json.loads(line)
+        evidence = json.loads(entry["request"]["prompt"][len(USER_PREFIX) :])
+        response = entry["response"]
+        verdict = checker.check(response["text"], evidence, response["finish_reason"])
+        letter = LETTERS.get(entry["request"]["model"], entry["request"]["model"])
+        rows.append((letter, evidence["kind"], response["text"], verdict))
+    return rows
+
+
+def sentences_with(text: str) -> tuple[int, int]:
+    """(sentences with a direction word, sentences with a statistic phrase)."""
+    direction = statistic = 0
+    for start, end in checker.sentence_spans(text):
+        sentence = text[start:end]
+        direction += bool(checker.UP_WORDS.search(sentence) or checker.DOWN_WORDS.search(sentence))
+        statistic += bool(
+            checker.GAP_PHRASE.search(sentence)
+            or any(pattern.search(sentence) for pattern, _ in checker.STATISTIC_PHRASES)
+        )
+    return direction, statistic
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
+    args = parser.parse_args(argv)
+    rows = read_rows(args.cache)
+    digest = hashlib.sha256(Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n"))
+    print(f"checker.py sha256 {digest.hexdigest()}")
+    print(f"{len(rows)} narratives in {args.cache.name}")
+    print(
+        f"rejected {sum(not v.accepted for *_, v in rows)}, "
+        f"accepted {sum(v.accepted for *_, v in rows)}"
+    )
+    totals = Counter(rule for *_, v in rows for rule in v.rule_ids)
+    print("narratives with each rule (one narrative can have several):")
+    for rule in checker.RULE_IDS:
+        print(f"  {rule:12} {totals[rule]}")
+    print("by model and kind (rejected / narratives, narratives with each rule):")
+    for letter in sorted({r[0] for r in rows}):
+        for kind in ("rul", "anomaly"):
+            sub = [v for m, k, _, v in rows if m == letter and k == kind]
+            if not sub:
+                continue
+            per_rule = Counter(rule for v in sub for rule in v.rule_ids)
+            rejected = sum(not v.accepted for v in sub)
+            print(f"  {letter} {kind:8} {rejected:2}/{len(sub)}  {dict(per_rule)}")
+    direction = sum(sentences_with(text)[0] for _, _, text, _ in rows)
+    statistic = sum(sentences_with(text)[1] for _, _, text, _ in rows)
+    not_direction = sum(v.unchecked_direction for *_, v in rows)
+    not_statistic = sum(v.unchecked_statistic for *_, v in rows)
+    print(
+        f"direction rule: {direction - not_direction} of {direction} sentences with a direction "
+        f"word checked; statistic rule: {statistic - not_statistic} of {statistic} checked"
+    )
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

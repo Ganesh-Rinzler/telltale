@@ -197,6 +197,12 @@ All eight were answered on 28 Dec 2026 (see the frozen answers at the top). The 
 
 ## Changes to this plan
 
+Version 7, 28 Dec 2026, end of TAT-86 (the checker is frozen):
+- One fix round from the first run over the development narratives (Ganesh's decision): in rule `unsupported`, "cause" or "causes" directly after not, no, nor or without (only the filler words on, the, of, any, a, an, by, for, to, root between) is not a causal claim and is not scanned. Prompted by 7 development narratives that deny causes ("not on the causes of any failures or alarms", "not the causes", "not on causes"; models A and C). Not covered, still rejected: "not what causes it", "does not indicate the cause", "not caused by", "due to" (model B's "raised due to ...", 3 narratives).
+- Known false rejection, logged and not fixed (Ganesh): a bare plain-word sensor ("the recent average pressure") is not a sensor mention, so the `statistic` rule saw only the other sensor in that sentence (1 of 135 narratives).
+- The checker is pinned by `tests/test_narrative_checker_frozen.py` (SHA-256 of `checker.py`). Any later change needs a decisions row, a plan version and a new labelled sample.
+- Prompt `v3` (one version fixing two things: the interval instruction scoped to RUL, and evidence keys presented so field names stop leaking) is made after the freeze, on the development set only, and the 135 development narratives are regenerated with it. It uses one of the two remaining prompt versions. The checker is not changed for it.
+
 Version 6, 28 Dec 2026, after the first development-set generation (TAT-85) and Ganesh's TAT-86 decisions:
 - Two checker rules added before the checker exists: `side` (count-and-side claims for anomaly narratives) and `kind` (no `interval` in anomaly narratives). Reason: the development narratives contained "8 of 8 sensors are outside" (evidence: 8 inside) and "the interval is not explained" for anomalies, which no earlier rule could see.
 - Only the exact caveat strings of the evidence are exempt from the causal lexicon; paraphrases are not.
