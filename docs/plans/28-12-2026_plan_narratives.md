@@ -9,7 +9,7 @@ Frozen answers to the open questions:
 2. `llm_cache/eval/narratives.jsonl` is committed. A test checks that cache entries hold only evidence values, prompts and responses, never raw history rows (TAT-85, and again on the committed file in TAT-87).
 3. The `statistic` and `direction` rules stay; their false rejections are measured in Ganesh's labelled sample.
 4. Thresholds accepted (5% raw violation rate, 90% catch rate, none inconsistent among 20 accepted sampled), plus: the H4.2 catch rate counts only if at least 10 narratives are labelled inconsistent; otherwise the H4.2 verdict is **inconclusive** and the report says so. The "about 14%" bound statement stays for the exit.
-5. 40 narratives labelled in `data/labels/narratives_validation.json`. Ganesh labels blind: his labelling file shows the narrative and the evidence, **not** the checker verdict and **not** the template, in a seeded random order. The draft rubric is shown to him and made final by him before the sample is drawn.
+5. 40 narratives labelled in `data/labels/narratives_validation.json`. Ganesh labels blind: his labelling file shows the narrative and the evidence, **not** the checker verdict and **not** the template, in a seeded random order. Labels are `consistent`, `inconsistent` or `unsure` (a note is required for `unsure`); unsure items are reported separately and left out of both H4.2 metrics and of the exit sample count; more than 5 unsure of 40 is stated in the report. The rubric (below, version 2) is shown to him again and made final by him before the sample is drawn.
 6. Temperature 0 only; no 0.7 run.
 7. Endpoint defaults accepted (mode `off`, evidence in the response, up to 5 rows per call).
 8. `urllib`, no new dependency.
@@ -133,14 +133,14 @@ Input: narrative text, evidence, finish reason. Output: accepted, or rejected wi
 5. Description only: the fallback template's text for a few points, and a few rejected narratives with their rule ids, **labelled as rejected examples** (they appear in the report, never in the API).
 
 **Draft rubric (shown to Ganesh; he edits it and makes it final before the sample is drawn; the rubric and the labels are his):**
-A narrative is `inconsistent` if **any** of these is true, judged against the evidence shown next to it, and `consistent` otherwise, even if it is clumsy, repetitive or incomplete:
-1. **Number:** it contains a number that is not in the evidence once ordinary rounding is allowed (114 for 113.96 is fine; 115 is not), or a number the writer computed (a sum, a difference, a ratio) that is not in the evidence.
+Each narrative gets one of three labels, judged against the evidence shown next to it. `inconsistent` if **any** of rules 1 to 6 is true; `consistent` if none is and you are sure; `unsure` if you cannot decide, with a **required note** saying why. A `consistent` narrative may still be clumsy, repetitive or incomplete.
+1. **Number:** it contains a number that is not in the evidence once ordinary rounding is allowed (114 for 113.96 is fine; 115 is not). A number the writer computed (a sum, a difference, a ratio) is `inconsistent` **even if the arithmetic is correct**, because it cannot be traced to the evidence.
 2. **Name:** it names a sensor or feature the evidence does not list, or a statistic (latest value, recent average, recent variability, recent trend) that the evidence does not give for that sensor.
 3. **Direction:** it says a feature raises or lowers the prediction or the score opposite to the evidence.
 4. **Cause:** it says or implies that something caused, explains, or is responsible for a failure or an alarm (the evidence only says what the model's output depends on).
 5. **Unsupported content:** advice or instructions, a time or a date, a probability, a prediction beyond the interval, or a diagnosis, none of which the evidence contains.
 6. **Interval or threshold:** it misstates what the interval covers or which side of the threshold the score is on.
-Unit slips ("9.5 percent" for 9.5 cycles) count under 1. When unsure, label `inconsistent` and add a short note; notes are reported verbatim. Labels file: `data/labels/narratives_validation.json`, written by Ganesh, never edited by me.
+Unit slips ("9.5 percent" for 9.5 cycles) count under 1. `unsure` notes are reported verbatim. `unsure` items are counted and listed separately and are **not** used in the false-rejection, false-accept or catch rates, in the "at least 10 inconsistent" count or in the exit sample count (the exit then rests on the accepted items labelled `consistent` or `inconsistent`; the report gives that number and the bound for it). If more than 5 of the 40 are `unsure`, the report says so and says that the rates rest on fewer labels. Labels file: `data/labels/narratives_validation.json`, written by Ganesh, never edited by me.
 
 **What counts as support (written now):**
 - **H4.2, "unchecked narratives sometimes misstate, the checker catches them":** supported if (a) the primary model's raw violation rate on the evaluation set is at least 5%, **and** (b) of the narratives Ganesh labels inconsistent, the checker rejected at least 90%. **Part (b) counts only if Ganesh labels at least 10 narratives inconsistent; with fewer, the H4.2 verdict is "inconclusive" and the report says so** (the rejected arm of the sample is most of where inconsistent labels come from, so this depends on how often the checker rejects). If (a) fails, H4.2's first half is **not supported for this model** and the report says the narrator did not misstate often enough to need the checker; that is a result, not a failure. If (a) holds and (b) fails, the checker is not good enough and that is stated; it is not fixed on this sample (any rule change afterwards is a recorded change with a new sample).
@@ -194,6 +194,8 @@ One sub-ticket at a time; I stop after each, list the files, suggest a commit me
 All eight were answered on 28 Dec 2026 (see the frozen answers at the top). The original wording is kept in the first version of this file in git history.
 
 ## Changes to this plan
+
+Version 3, 28 Dec 2026: rubric changed after Ganesh's review: a third label `unsure` (required note) replaces "when unsure, label inconsistent", excluded from the H4.2 metrics and the exit sample count, reported separately, flagged if more than 5 of 40; rule 1 states that a correctly computed number is still `inconsistent`; rule 6 kept. Ganesh sees the final rubric once more before the sample is drawn (TAT-87).
 
 Version 2, 28 Dec 2026, after Ganesh's approval:
 - Answers recorded at the top; the open-questions section closed.
