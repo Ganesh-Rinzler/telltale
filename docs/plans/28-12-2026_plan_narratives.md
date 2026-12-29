@@ -197,6 +197,11 @@ All eight were answered on 28 Dec 2026 (see the frozen answers at the top). The 
 
 ## Changes to this plan
 
+Version 13, 29 Dec 2026, after round 1 of the narrative evaluation (Ganesh's decision: revise and re-test as a recorded round 2):
+- Round 1 is closed as written: `reports/stage4_validation_narratives.md` stays (H4.2 not supported; narrative half of the Stage 4 exit FAIL). It is not edited.
+- **TAT-88 (narrative endpoint) leaves this parent.** TAT-83 closes with TAT-84 to TAT-87; the endpoint moves to a later parent whose scope depends on round 2. TAT-88's design in this plan is kept as a draft only.
+- Round 2 is a new parent with its own plan (ID to come), one round only: same rubric and pass rules as round 1; development iterations on the old 45-point development set only; a fresh evaluation set; new blind labels by Ganesh; any second rater fully blind (the sample only). If round 2 fails, Stage 4 closes with the template as the narrative.
+
 Version 12, 29 Dec 2026, before the sample is drawn (Ganesh: "rubric final"):
 - The rubric is final with four changes to the draft, all in section 5: a role clause in rule 1 (a value stated as a different quantity is inconsistent: margin called a distance above the base score; an anomaly importance called a contribution or a "raises by" amount); plain-word sensor names that clearly name a sensor in the evidence are consistent, an ambiguous word such as "current" is `unsure` with a note; for RUL the `top_sensors` values are contributions in cycles (so "sensor_4 contributes 15.7 cycles" is consistent) while an anomaly importance is not; key-name leaks ("90 level percent") and "90% confidence interval" are consistent. Rubric version stays 3 in the sample file.
 - The sample is drawn once, by `eval_narratives.py --draw-sample`, from model B's 140 narratives (20 of the 23 rejected, 20 of the 117 accepted, seed 2026).
