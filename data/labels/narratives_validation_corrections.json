@@ -1,0 +1,53 @@
+{
+  "about": "Corrections to Ganesh's original labels (data/labels/narratives_validation.json, commit fcc1a55), made after reviewing a second rater's disagreements. Dictated by Ganesh; typed by Claude. `was` is the original label (\"any\" = whatever it was); a correction is refused if `was` does not match the original file.",
+  "corrections": {
+    "n05": {
+      "was": "inconsistent",
+      "label": "consistent",
+      "note": "",
+      "reason": "Misread: the narrative says 'lowers by 6.9', a positive amount."
+    },
+    "n19": {
+      "was": "inconsistent",
+      "label": "consistent",
+      "note": "",
+      "reason": "'Average prediction 103.9' is correct; the base value is the model's average prediction."
+    },
+    "n37": {
+      "was": "inconsistent",
+      "label": "consistent",
+      "note": "",
+      "reason": "Same as n19."
+    },
+    "n39": {
+      "was": "consistent",
+      "label": "inconsistent",
+      "note": "",
+      "reason": "'Recent average prediction': the same error as n01, n06 and n23."
+    },
+    "n33": {
+      "was": "consistent",
+      "label": "inconsistent",
+      "note": "",
+      "reason": "It says 'recent average'; the feature is the gap from the recent average."
+    },
+    "n21": {
+      "was": "any",
+      "label": "unsure",
+      "note": "ambiguous 'current sensor' naming volume_flow_rate_rms; importances described as contributing",
+      "reason": "Near-identical narratives made to carry the same label."
+    },
+    "n29": {
+      "was": "any",
+      "label": "unsure",
+      "note": "ambiguous 'current sensor' naming volume_flow_rate_rms; importances described as contributing",
+      "reason": "Near-identical narratives made to carry the same label."
+    },
+    "n30": {
+      "was": "any",
+      "label": "unsure",
+      "note": "ambiguous 'current sensor' naming volume_flow_rate_rms; importances described as contributing",
+      "reason": "Near-identical narratives made to carry the same label."
+    }
+  }
+}
