@@ -1,0 +1,16 @@
+{
+  "provider": "ollama",
+  "model": "gemma3:4b-it-q4_K_M",
+  "digest": "68ceab7e468a31c988b44d5a4984a0e21f58c4f7158c6ce29c1804babac38df7",
+  "options": {
+    "num_ctx": 4096,
+    "num_predict": 220,
+    "seed": 2026,
+    "temperature": 0,
+    "top_k": 1
+  },
+  "think": null,
+  "prompt_version": "v4",
+  "prompt_sha256": "8f8badd1a84a0854adb3ae44b790a0cbaf1984f817dd60a9affa8ebc7e5d5230",
+  "selected_on": "development set"
+}
