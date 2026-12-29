@@ -6,15 +6,17 @@ frozen checker on the 45 development points; a tie goes to the later prompt. Not
 looked at. A tie between two models under the same prompt is not covered by the rule, so it raises
 and the question goes back to Ganesh.
 
-This reads the cache only (no Ollama, no data file). It chooses on development narratives, never
-on evaluation-set ones. The prompt versions are the groups of cache entries that share one system
-text, in order of first appearance.
+The functions here read the cache and take the development points' prompts as an argument (the
+scripts build them from the validation data with points.py's rule); no Ollama. They choose on
+development narratives, never on evaluation-set ones. The prompt versions are the groups of
+cache entries that share one system text, ordered by the earliest time each was generated.
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -22,7 +24,8 @@ from typing import Any
 from telltale.narrative import checker
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS, THINK
 from telltale.narrative.narrative_config import NarrativeConfig
-from telltale.narrative.prompt import PROMPT_VERSION, USER_PREFIX, prompt_sha256
+from telltale.narrative.points import Point
+from telltale.narrative.prompt import PROMPT_VERSION, USER_PREFIX, build_prompt, prompt_sha256
 
 DEV_POINTS = 45  # 20 FD001 validation cuts and 25 SKAB alarms (telltale.narrative.points)
 SELECTED_ON = "development set"
@@ -53,41 +56,80 @@ class PairResult:
         return self.passed / self.n if self.n else 0.0
 
 
-def tally(path: Path) -> list[PairResult]:
-    """Run the frozen checker on every cache entry and count passes per (prompt, model).
+def prompts_of(evidence: Mapping[Point, Mapping[str, Any]]) -> frozenset[str]:
+    """The user messages (prompts) of some points: the evidence of each, as the prompt builder
+    writes it. A cache entry belongs to a point if its request's prompt is one of these."""
+    return frozenset(build_prompt(e) for e in evidence.values())
 
-    Raises ValueError for a model that is not a candidate, or a pair whose entries disagree on the
-    weights digest, provider, options or think setting.
+
+def development_prompts(source: Any) -> frozenset[str]:
+    """The prompts of the development points of `source` (points.py's rule), nothing else.
+
+    `source` is an inputs.ValidationSource (or anything with points() and evidence()). The cache
+    entries carry no point id; the evidence in an entry's prompt identifies its point, so the
+    development entries are the ones whose prompt is in this set, in any order of the file.
+    """
+    development, evaluation = source.points()
+    dev = prompts_of(source.evidence(development))
+    if dev & prompts_of(source.evidence(evaluation)):
+        raise ValueError("A development and an evaluation point have the same prompt.")
+    return dev
+
+
+def development_entries(path: Path, prompts: Collection[str]) -> list[dict[str, Any]]:
+    """The cache entries whose prompt is one of the development points' prompts, in file order."""
+    entries = []
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            entry = json.loads(line)
+            if entry["request"]["prompt"] in prompts:
+                entries.append(entry)
+    return entries
+
+
+def prompt_groups(entries: Sequence[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    """Entries grouped by the hash of their system text, earliest prompt first.
+
+    The order is by the earliest `created_utc` in each group (ties by first appearance), so it does
+    not depend on the order of the lines in the file; "the later prompt" in the selection rule is
+    the one first generated later.
+    """
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for entry in entries:
+        groups.setdefault(system_text_hash(entry["request"]["system"]), []).append(entry)
+    first = {h: min(e["response"]["created_utc"] for e in rows) for h, rows in groups.items()}
+    order = sorted(groups, key=lambda h: first[h])  # stable: ties keep first appearance
+    return {h: groups[h] for h in order}
+
+
+def tally(path: Path, prompts: Collection[str]) -> list[PairResult]:
+    """Run the frozen checker on the development entries and count passes per (prompt, model).
+
+    `prompts` are the development points' prompts (see development_prompts); entries of any other
+    point are ignored. Raises ValueError for a model that is not a candidate, or a pair whose
+    entries disagree on the weights digest, provider, options or think setting.
     """
     letters = {tag: letter for letter, tag in CANDIDATES.items()}
-    groups: dict[str, int] = {}
+    groups = prompt_groups(development_entries(path, prompts))
     counts: dict[tuple[str, str], list[int]] = {}
     seen: dict[tuple[str, str], set[str]] = {}
-    for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if not line.strip():
-            continue
-        entry = json.loads(line)
-        request, response = entry["request"], entry["response"]
-        if request["model"] not in letters:
-            raise ValueError(f"Model {request['model']!r} is not one of the candidates.")
-        system_hash = system_text_hash(request["system"])
-        groups.setdefault(system_hash, len(groups) + 1)
-        pair = (system_hash, request["model"])
-        evidence = json.loads(request["prompt"][len(USER_PREFIX) :])
-        verdict = checker.check(response["text"], evidence, response["finish_reason"])
-        count = counts.setdefault(pair, [0, 0])
-        count[0] += 1
-        count[1] += verdict.accepted
-        settings = json.dumps(
-            [
-                response["digest"],
-                request["provider"],
-                request["options"],
-                request["think"],
-            ],
-            sort_keys=True,
-        )
-        seen.setdefault(pair, set()).add(settings)
+    for system_hash, entries in groups.items():
+        for entry in entries:
+            request, response = entry["request"], entry["response"]
+            if request["model"] not in letters:
+                raise ValueError(f"Model {request['model']!r} is not one of the candidates.")
+            pair = (system_hash, request["model"])
+            evidence = json.loads(request["prompt"][len(USER_PREFIX) :])
+            verdict = checker.check(response["text"], evidence, response["finish_reason"])
+            count = counts.setdefault(pair, [0, 0])
+            count[0] += 1
+            count[1] += verdict.accepted
+            settings = json.dumps(
+                [response["digest"], request["provider"], request["options"], request["think"]],
+                sort_keys=True,
+            )
+            seen.setdefault(pair, set()).add(settings)
+    numbers = {h: k for k, h in enumerate(groups, start=1)}
     results = []
     for (system_hash, model), (n, passed) in counts.items():
         if len(seen[(system_hash, model)]) != 1:
@@ -95,7 +137,7 @@ def tally(path: Path) -> list[PairResult]:
         digest, provider, options, think = json.loads(next(iter(seen[(system_hash, model)])))
         results.append(
             PairResult(
-                group=groups[system_hash],
+                group=numbers[system_hash],
                 system_hash=system_hash,
                 letter=letters[model],
                 model=model,

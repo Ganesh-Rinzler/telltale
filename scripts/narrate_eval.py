@@ -46,7 +46,7 @@ from telltale.narrative.llm import (
 from telltale.narrative.narrative_config import read_narrative_config
 from telltale.narrative.points import Point
 from telltale.narrative.prompt import PROMPT_VERSION, prompt_sha256
-from telltale.narrative.selection import generation_order, known_digests, tally
+from telltale.narrative.selection import generation_order, known_digests, prompts_of, tally
 
 LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
 
@@ -83,8 +83,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.counts_only:
         return 0
 
-    known = known_digests(tally(args.cache))
     evidence = source.evidence(evaluation)
+    known = known_digests(tally(args.cache, prompts_of(source.evidence(development))))
     cache = ResponseCache(args.cache)
     client = OllamaClient(args.url, timeout=300.0)
     for tag in generation_order(config):

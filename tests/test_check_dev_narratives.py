@@ -8,7 +8,7 @@ import pytest
 
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS
 from telltale.narrative.llm import CachedClient, LlmResponse, ResponseCache
-from telltale.narrative.prompt import build_request
+from telltale.narrative.prompt import build_prompt, build_request
 from telltale.narrative.template import template
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "check_dev_narratives.py"
@@ -51,8 +51,13 @@ def cache_path(narrative_world, tmp_path):
     return tmp_path / "c.jsonl"
 
 
-def test_counts_by_rule_model_and_kind(cache_path, capsys):
-    assert load_script().main(["--cache", str(cache_path)]) == 0
+@pytest.fixture
+def dev_prompts(narrative_world):
+    return {build_prompt(narrative_world.rul_evidence)}
+
+
+def test_counts_by_rule_model_and_kind(cache_path, dev_prompts, capsys):
+    assert load_script().main(["--cache", str(cache_path)], dev_prompts) == 0
     out = capsys.readouterr().out
     assert "2 narratives" in out
     assert "rejected 1, accepted 1" in out
@@ -61,15 +66,15 @@ def test_counts_by_rule_model_and_kind(cache_path, capsys):
     assert "checker.py sha256 " in out
 
 
-def test_the_printed_hash_is_the_frozen_one(cache_path, capsys):
+def test_the_printed_hash_is_the_frozen_one(cache_path, dev_prompts, capsys):
     from test_narrative_checker_frozen import FROZEN_SHA256
 
-    load_script().main(["--cache", str(cache_path)])
+    load_script().main(["--cache", str(cache_path)], dev_prompts)
     assert f"sha256 {FROZEN_SHA256}" in capsys.readouterr().out
 
 
 def test_entries_with_another_system_text_are_reported_in_their_own_group(
-    cache_path, narrative_world, capsys
+    cache_path, dev_prompts, capsys
 ):
     entry = json.loads(cache_path.read_text(encoding="utf-8").splitlines()[0])
     entry["request"]["system"] = "An older system text."
@@ -77,10 +82,20 @@ def test_entries_with_another_system_text_are_reported_in_their_own_group(
     with cache_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")
     script = load_script()
-    groups = script.read_groups(cache_path)
+    groups = script.read_groups(cache_path, dev_prompts)
     assert [len(rows) for rows in groups.values()] == [2, 1]
-    script.main(["--cache", str(cache_path)])
+    script.main(["--cache", str(cache_path)], dev_prompts)
     out = capsys.readouterr().out
     assert "prompt group 1" in out and "prompt group 2" in out
     assert out.count("narratives in c.jsonl") == 2
     assert out.count("(the prompt in prompt.py now)") == 1
+
+
+def test_entries_of_other_points_are_never_read(cache_path, narrative_world, dev_prompts, capsys):
+    entry = json.loads(cache_path.read_text(encoding="utf-8").splitlines()[0])
+    entry["request"]["prompt"] = build_prompt(narrative_world.anomaly_evidence)
+    entry["key"] = "1" * 64
+    with cache_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
+    load_script().main(["--cache", str(cache_path)], dev_prompts)
+    assert "2 narratives in c.jsonl" in capsys.readouterr().out
