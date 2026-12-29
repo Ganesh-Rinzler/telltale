@@ -146,6 +146,21 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is merged into `dev` with its exit criterion passed on a band's upper edge (see above); it is not yet released or tagged.
 
+## Reproducing the round-1 narrative evaluation
+
+Stage 4's first narrative evaluation (round 1) is tagged `stage4-narratives-r1`. The code at the head of the branch changes for round 2, so reproduce round 1 from the tag in a separate worktree. `models/` and `data/raw/` are not committed, so point the worktree at the main folder's copies:
+
+```bash
+git worktree add ../telltale-r1 stage4-narratives-r1
+cd ../telltale-r1
+uv sync
+export TELLTALE_MODELS_DIR=<main folder>/models TELLTALE_RAW_DATA_DIR=<main folder>/data/raw
+uv run python scripts/check_dev_narratives.py
+uv run python scripts/eval_narratives.py --print-report
+```
+
+The round-1 report is `reports/stage4_validation_narratives.md`.
+
 ## License
 
 The code in this repository is released under the MIT License; see [LICENSE](LICENSE). The MIT License does not cover the datasets.
