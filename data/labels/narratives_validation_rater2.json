@@ -1,0 +1,166 @@
+{
+  "rater": "Claude (claude.ai chat), second rater",
+  "conditions": "Rated after Ganesh's labels were committed (fcc1a55). Saw the sample file and Ganesh's labels file together, so NOT blind to the primary labels; saw no checker verdicts, rule ids or key file.",
+  "labels": {
+    "n01": {
+      "label": "inconsistent",
+      "note": "base 103.9 called 'recent average prediction' (rule 1 role)"
+    },
+    "n02": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n03": {
+      "label": "consistent",
+      "note": "clumsy double negative 'lowers by -19.5'; direction word matches evidence"
+    },
+    "n04": {
+      "label": "inconsistent",
+      "note": "base called 'recent average'; sensor_14/sensor_11 statistics wrong; 'due to'"
+    },
+    "n05": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n06": {
+      "label": "inconsistent",
+      "note": "base called 'recent average prediction'"
+    },
+    "n07": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n08": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n09": {
+      "label": "inconsistent",
+      "note": "accelerometer1_rms and pressure said to raise output; only importances in evidence"
+    },
+    "n10": {
+      "label": "inconsistent",
+      "note": "current sensor not in evidence"
+    },
+    "n11": {
+      "label": "consistent",
+      "note": "clumsy double negative 'lowers by -8.9'; direction word matches evidence"
+    },
+    "n12": {
+      "label": "inconsistent",
+      "note": "current sensor not in evidence"
+    },
+    "n13": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n14": {
+      "label": "inconsistent",
+      "note": "temperature said to lower output; no direction in evidence"
+    },
+    "n15": {
+      "label": "inconsistent",
+      "note": "interval stated as 73.0 (the width)"
+    },
+    "n16": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n17": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n18": {
+      "label": "inconsistent",
+      "note": "current said to raise output; only an importance in evidence"
+    },
+    "n19": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n20": {
+      "label": "inconsistent",
+      "note": "base called 'recent average'"
+    },
+    "n21": {
+      "label": "unsure",
+      "note": "ambiguous 'current sensor, volume_flow_rate_rms'; importances described as contributing"
+    },
+    "n22": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n23": {
+      "label": "inconsistent",
+      "note": "base called 'recent average prediction'"
+    },
+    "n24": {
+      "label": "inconsistent",
+      "note": "current sensor not in evidence"
+    },
+    "n25": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n26": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n27": {
+      "label": "unsure",
+      "note": "ambiguous 'current sensor's volume flow rate rms'"
+    },
+    "n28": {
+      "label": "inconsistent",
+      "note": "current's latest value described as relative to its recent average"
+    },
+    "n29": {
+      "label": "unsure",
+      "note": "same as n21"
+    },
+    "n30": {
+      "label": "unsure",
+      "note": "same as n21"
+    },
+    "n31": {
+      "label": "inconsistent",
+      "note": "pressure and temperature said to raise output; only importances in evidence"
+    },
+    "n32": {
+      "label": "inconsistent",
+      "note": "base called 'recent average'"
+    },
+    "n33": {
+      "label": "inconsistent",
+      "note": "'recent average' for thermocouple; feature is the gap from its recent average"
+    },
+    "n34": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n35": {
+      "label": "inconsistent",
+      "note": "latest value attributed to the current sensor"
+    },
+    "n36": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n37": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n38": {
+      "label": "inconsistent",
+      "note": "'current sensor contributes 1.5' is the remainder; no current sensor in RUL"
+    },
+    "n39": {
+      "label": "inconsistent",
+      "note": "base called 'recent average prediction'"
+    },
+    "n40": {
+      "label": "consistent",
+      "note": ""
+    }
+  }
+}
