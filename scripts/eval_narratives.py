@@ -16,6 +16,11 @@ version 10).
 prints the label metrics and the two verdicts for the corrected labels (primary) and the original
 labels (secondary). It writes nothing. The report file is a later step.
 
+--print-report builds the report text from the same inputs and prints it. --write-report does the
+same, logs an MLflow run (parameters, metrics, data version, git commit) and then writes
+reports/stage4_validation_narratives.md, which it refuses to overwrite. The second rater's labels
+default to data/labels/narratives_validation_rater2.json.
+
 --draw-sample draws the blind sample (seed 2026: up to 20 rejected and 20 accepted narratives of the
 primary model) and writes reports/narrative_label_sample.json (id, evidence, narrative; no verdict)
 and reports/narrative_label_key.json (read only after the labels exist). It refuses to overwrite
@@ -28,6 +33,7 @@ Ganesh reruns this.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -42,6 +48,7 @@ from telltale.config import (
     SKAB_RAW_DIR,
     SPLITS_DIR,
 )
+from telltale.eval.tracking import tracked_run
 from telltale.narrative import checker
 from telltale.narrative import evaluation as ev
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS, THINK
@@ -50,12 +57,16 @@ from telltale.narrative.inputs import ValidationSource
 from telltale.narrative.llm import CachedClient, ResponseCache
 from telltale.narrative.narrative_config import read_narrative_config
 from telltale.narrative.prompt import build_request, prompt_sha256
+from telltale.narrative.report import build_report
 from telltale.narrative.selection import generation_order, known_digests, prompts_of, tally
 from telltale.narrative.template import template
 
 LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
 SAMPLE_PATH = PROJECT_ROOT / "reports" / "narrative_label_sample.json"
 KEY_PATH = PROJECT_ROOT / "reports" / "narrative_label_key.json"
+REPORT_PATH = PROJECT_ROOT / "reports" / "stage4_validation_narratives.md"
+RATER2_PATH = PROJECT_ROOT / "data" / "labels" / "narratives_validation_rater2.json"
+EXPERIMENT = "stage4-narratives"
 LABELS_PATH = PROJECT_ROOT / "data" / "labels" / "narratives_validation.json"
 CORRECTIONS_PATH = PROJECT_ROOT / "data" / "labels" / "narratives_validation_corrections.json"
 
@@ -129,6 +140,65 @@ def show_labels(items: list[ev.Item], rater2: Path | None) -> int:
     return 0
 
 
+def report_inputs(config, by_model: dict, rater2: Path):
+    """Everything build_report needs, computed from the cache and the label files."""
+    primary = by_model[config.model]
+    key = json.loads(KEY_PATH.read_text(encoding="utf-8"))
+    ids = [e["id"] for e in key["items"]]
+    original = ev.read_labels(LABELS_PATH, ids)
+    corrected = ev.read_corrections(CORRECTIONS_PATH, original)
+    corrections = json.loads(CORRECTIONS_PATH.read_text(encoding="utf-8"))["corrections"]
+    rater2_doc = json.loads(rater2.read_text(encoding="utf-8"))
+    rater2_labels = ev.read_labels(rater2, ids)
+    passes = [
+        checker.check(template(i.evidence), i.evidence).accepted for i in primary if not i.accepted
+    ]
+    rejected = sorted((i for i in primary if not i.accepted), key=lambda i: i.point_id)
+    examples, shown = [], set()
+    for rule in checker.RULE_IDS:
+        first = next((i for i in rejected if rule in i.rule_ids and i.point_id not in shown), None)
+        if first is not None:
+            shown.add(first.point_id)
+            examples.append((first.point_id, ", ".join(first.rule_ids), first.text.strip()))
+    by_kind = {
+        k: next(i for i in sorted(primary, key=lambda i: i.point_id) if i.kind == k)
+        for k in ("rul", "anomaly")
+    }
+    templates = [(i.point_id, template(i.evidence)) for i in by_kind.values()]
+    sha = hashlib.sha256(Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+    text = build_report(
+        config=config,
+        checker_sha256=sha,
+        items_by_model=by_model,
+        letters=LETTERS,
+        key=key,
+        original=original,
+        corrected=corrected,
+        corrections=corrections,
+        rater2=rater2_labels,
+        rater2_info=rater2_doc,
+        template_passes=passes,
+        examples=examples,
+        template_examples=templates,
+    )
+    metrics = {}
+    for name, labels in (("corrected", corrected), ("original", original)):
+        m = ev.label_metrics(key, labels)
+        metrics.update(
+            {
+                f"false_rejection_{name}": m.false_rejection.value,
+                f"false_accept_{name}": m.false_accept.value,
+                f"catch_rate_{name}": m.catch.value,
+                f"n_inconsistent_{name}": float(m.inconsistent),
+                f"n_unsure_{name}": float(m.unsure),
+            }
+        )
+    for kind, sh in ev.by_kind(primary).items():
+        metrics[f"raw_violation_rate_{kind}"] = sh.value
+    metrics["rater2_agreement_original"] = ev.agreement(original, rater2_labels).agree / len(ids)
+    return text, metrics
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
@@ -136,6 +206,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--draw-sample", action="store_true", help="write the blind label sample")
     parser.add_argument("--show-labels", action="store_true", help="print the label results")
     parser.add_argument("--rater2", type=Path, default=None, help="second rater's labels file")
+    parser.add_argument("--print-report", action="store_true", help="print the report text")
+    parser.add_argument("--write-report", action="store_true", help="write the report file")
     args = parser.parse_args(argv)
 
     config = read_narrative_config(args.config)
@@ -169,6 +241,33 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.show_labels:
         return show_labels(primary, args.rater2)
+
+    if args.print_report or args.write_report:
+        rater2 = args.rater2 or RATER2_PATH
+        text, metrics = report_inputs(config, by_model, rater2)
+        if args.print_report and not args.write_report:
+            print(text)
+            return 0
+        if REPORT_PATH.exists():
+            print(f"PROBLEM: {REPORT_PATH} exists; a report is written once.")
+            return 1
+        params = {
+            "model": config.model,
+            "prompt_version": config.prompt_version,
+            "sample_seed": ev.SEED,
+            "sample_per_arm": ev.SAMPLE_PER_ARM,
+            "rubric_version": ev.RUBRIC_VERSION,
+            "n_points": len(primary),
+        }
+        with tracked_run(
+            EXPERIMENT, "validation", params, config_files=[args.config]
+        ) as mlflow_run:
+            mlflow_run.log_metrics(metrics)
+        REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
+        with REPORT_PATH.open("x", encoding="utf-8", newline="\n") as handle:
+            handle.write(text + "\n")
+        print(f"wrote {REPORT_PATH}")
+        return 0
 
     if args.draw_sample:
         sample = ev.draw_sample(primary)
