@@ -1,6 +1,7 @@
 """scripts/check_dev_narratives.py: counts by rule from a cache, on synthetic entries."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -65,3 +66,21 @@ def test_the_printed_hash_is_the_frozen_one(cache_path, capsys):
 
     load_script().main(["--cache", str(cache_path)])
     assert f"sha256 {FROZEN_SHA256}" in capsys.readouterr().out
+
+
+def test_entries_with_another_system_text_are_reported_in_their_own_group(
+    cache_path, narrative_world, capsys
+):
+    entry = json.loads(cache_path.read_text(encoding="utf-8").splitlines()[0])
+    entry["request"]["system"] = "An older system text."
+    entry["key"] = "0" * 64
+    with cache_path.open("a", encoding="utf-8") as f:
+        f.write(json.dumps(entry) + "\n")
+    script = load_script()
+    groups = script.read_groups(cache_path)
+    assert [len(rows) for rows in groups.values()] == [2, 1]
+    script.main(["--cache", str(cache_path)])
+    out = capsys.readouterr().out
+    assert "prompt group 1" in out and "prompt group 2" in out
+    assert out.count("narratives in c.jsonl") == 2
+    assert out.count("(the prompt in prompt.py now)") == 1

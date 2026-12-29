@@ -7,8 +7,10 @@ Reads only the cache (no Ollama, no data files). For every cached response it ta
 from the prompt, runs telltale.narrative.checker, and prints: rejected and accepted, the number
 of narratives with each rule, the same by model and kind of point, how many sentences the
 direction and statistic rules could and could not check, and the SHA-256 of checker.py (the
-frozen file). It chooses nothing and writes nothing. Counts printed are unreproduced until you
-rerun this and get the same numbers.
+frozen file). The cache can hold several prompt versions; the counts are printed once per hash of
+the stored system text, in order of first appearance, and the current prompt is marked.
+It chooses nothing and writes nothing. Counts printed are unreproduced until you rerun this
+and get the same numbers.
 """
 
 from __future__ import annotations
@@ -23,24 +25,39 @@ from pathlib import Path
 from telltale.config import LLM_CACHE_EVAL_DIR, NARRATIVE_CACHE_FILE
 from telltale.narrative import checker
 from telltale.narrative.candidates import CANDIDATES
-from telltale.narrative.prompt import USER_PREFIX
+from telltale.narrative.prompt import USER_PREFIX, prompt_sha256
 
 LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
 
 
-def read_rows(path: Path) -> list[tuple[str, str, str, checker.Verdict]]:
-    """(model letter, kind, text, verdict) for every cache entry, in file order."""
-    rows = []
+def prompt_hash(system: str) -> str:
+    """Same formula as telltale.narrative.prompt.prompt_sha256, for a stored system text."""
+    return hashlib.sha256(f"{system}\n---\n{USER_PREFIX}".encode()).hexdigest()
+
+
+def read_groups(path: Path) -> dict[str, list[tuple[str, str, str, checker.Verdict]]]:
+    """Cache entries grouped by the hash of their system text, in order of first appearance.
+
+    Each row is (model letter, kind, text, verdict).
+    """
+    groups: dict[str, list[tuple[str, str, str, checker.Verdict]]] = {}
     for line in Path(path).read_text(encoding="utf-8").splitlines():
         if not line.strip():
             continue
         entry = json.loads(line)
-        evidence = json.loads(entry["request"]["prompt"][len(USER_PREFIX) :])
+        request = entry["request"]
+        evidence = json.loads(request["prompt"][len(USER_PREFIX) :])
         response = entry["response"]
         verdict = checker.check(response["text"], evidence, response["finish_reason"])
-        letter = LETTERS.get(entry["request"]["model"], entry["request"]["model"])
-        rows.append((letter, evidence["kind"], response["text"], verdict))
-    return rows
+        letter = LETTERS.get(request["model"], request["model"])
+        row = (letter, evidence["kind"], response["text"], verdict)
+        groups.setdefault(prompt_hash(request["system"]), []).append(row)
+    return groups
+
+
+def read_rows(path: Path) -> list[tuple[str, str, str, checker.Verdict]]:
+    """(model letter, kind, text, verdict) for every cache entry, in file order of the groups."""
+    return [row for rows in read_groups(path).values() for row in rows]
 
 
 def sentences_with(text: str) -> tuple[int, int]:
@@ -56,14 +73,9 @@ def sentences_with(text: str) -> tuple[int, int]:
     return direction, statistic
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
-    args = parser.parse_args(argv)
-    rows = read_rows(args.cache)
-    digest = hashlib.sha256(Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n"))
-    print(f"checker.py sha256 {digest.hexdigest()}")
-    print(f"{len(rows)} narratives in {args.cache.name}")
+def report(rows: list[tuple[str, str, str, checker.Verdict]], cache_name: str) -> None:
+    """Print the counts of one group of narratives."""
+    print(f"{len(rows)} narratives in {cache_name}")
     print(
         f"rejected {sum(not v.accepted for *_, v in rows)}, "
         f"accepted {sum(v.accepted for *_, v in rows)}"
@@ -89,6 +101,19 @@ def main(argv: list[str] | None = None) -> int:
         f"direction rule: {direction - not_direction} of {direction} sentences with a direction "
         f"word checked; statistic rule: {statistic - not_statistic} of {statistic} checked"
     )
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
+    args = parser.parse_args(argv)
+    groups = read_groups(args.cache)
+    digest = hashlib.sha256(Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n"))
+    print(f"checker.py sha256 {digest.hexdigest()}")
+    for number, (system_hash, rows) in enumerate(groups.items(), start=1):
+        current = " (the prompt in prompt.py now)" if system_hash == prompt_sha256() else ""
+        print(f"\n== prompt group {number}: system-text hash {system_hash[:12]}{current} ==")
+        report(rows, args.cache.name)
     return 0
 
 

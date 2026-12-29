@@ -91,8 +91,11 @@ def test_the_hash_changes_when_any_word_changes(monkeypatch):
 
 def test_the_system_text_carries_the_rules_the_checker_enforces():
     text = pr.SYSTEM.lower()
-    for fragment in ("only the facts", "never compute", "exactly as written", "never what caused"):
+    for fragment in ("only the facts", "never compute", "exactly as written"):
         assert fragment in text
+    # v4: the prompt never raises causes, and does not invite an explanation of the alarm
+    assert "caus" not in text and "because" not in text
+    assert "do not say why the alarm fired" in text
     assert "sensor_n" in text and "the name sensor" in text  # how sensors are written
     assert "base value" in text
     assert len(pr.SYSTEM) < 2000
