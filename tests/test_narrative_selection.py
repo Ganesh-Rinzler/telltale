@@ -265,3 +265,39 @@ def test_a_written_config_reads_back_and_holds_no_metric(tmp_path):
         "prompt_sha256",
         "selected_on",
     }  # settings only: no key can hold a count or a rate
+
+
+# --- the evaluation-set generation script -------------------------------------------------------
+
+
+def load_eval_script():
+    spec = importlib.util.spec_from_file_location(
+        "narrate_eval", PROJECT_ROOT / "scripts" / "narrate_eval.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_generation_order_puts_the_chosen_model_first():
+    config = sel.config_for(result(1, "B", 40, system_hash=pr.prompt_sha256()))
+    assert sel.generation_order(config) == [CANDIDATES["B"], CANDIDATES["A"], CANDIDATES["C"]]
+
+
+def test_known_digests_lists_each_models_development_digests():
+    known = sel.known_digests(full(1, 1, 2, 3) + full(2, 1, 2, 3))
+    assert known == {CANDIDATES[letter]: {"ab" * 32} for letter in LETTERS}
+
+
+def test_narrate_eval_refuses_without_a_config_or_with_another_prompt(tmp_path, capsys):
+    script = load_eval_script()
+    assert script.main(["--config", str(tmp_path / "missing.json")]) == 1
+    assert "does not exist" in capsys.readouterr().out
+    other = sel.config_for(result(1, "B", 40, system_hash=pr.prompt_sha256()))
+    other = type(other)(**{**other.__dict__, "prompt_sha256": "0" * 64})
+    from telltale.narrative.narrative_config import write_narrative_config
+
+    path = tmp_path / "narrative.json"
+    write_narrative_config(other, path)
+    assert script.main(["--config", str(path)]) == 1
+    assert "not the one" in capsys.readouterr().out

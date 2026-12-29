@@ -170,3 +170,19 @@ def table(results: list[PairResult]) -> str:
             f"{r.group:^12}  {r.letter:^5}  {r.passed:>6} / {r.n:<3}  {r.system_hash[:12]}"
         )
     return "\n".join(lines)
+
+
+def generation_order(config: NarrativeConfig) -> list[str]:
+    """The three candidate tags, the chosen (primary) model first, the others in letter order."""
+    others = [tag for tag in CANDIDATES.values() if tag != config.model]
+    if len(others) != len(CANDIDATES) - 1:
+        raise ValueError(f"The chosen model {config.model!r} is not one of the candidates.")
+    return [config.model, *others]
+
+
+def known_digests(results: list[PairResult]) -> dict[str, set[str]]:
+    """The weights digests each candidate was run with on the development set."""
+    out: dict[str, set[str]] = {}
+    for r in results:
+        out.setdefault(r.model, set()).add(r.digest)
+    return out
