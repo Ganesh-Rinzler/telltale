@@ -221,3 +221,94 @@ def test_exit_passes_only_without_an_accepted_inconsistent_label_and_with_passin
     assert ev.exit_verdict(items, [False], metrics(10, 10)).startswith("FAIL: a fallback")
     with pytest.raises(ValueError):
         ev.exit_verdict(items, [], metrics(10, 10))
+
+
+# --- corrections and a second rater -----------------------------------------------------------
+
+
+def corrections_doc(**entries):
+    return {"corrections": entries}
+
+
+def fix(was, label, note="", reason="slip"):
+    return {"was": was, "label": label, "note": note, "reason": reason}
+
+
+ORIGINAL = {
+    "n01": {"label": "inconsistent", "note": ""},
+    "n02": {"label": "consistent", "note": ""},
+    "n03": {"label": "consistent", "note": ""},
+}
+
+
+def test_corrections_are_applied_without_changing_the_original(tmp_path):
+    doc = corrections_doc(
+        n01=fix("inconsistent", "consistent"),
+        n02=fix("consistent", "unsure", note="ambiguous word"),
+        n03=fix("any", "inconsistent"),
+    )
+    original = {k: dict(v) for k, v in ORIGINAL.items()}
+    out = ev.read_corrections(write(tmp_path, doc), original)
+    assert [out[k]["label"] for k in ("n01", "n02", "n03")] == [
+        "consistent",
+        "unsure",
+        "inconsistent",
+    ]
+    assert out["n02"]["note"] == "ambiguous word"
+    assert original == ORIGINAL
+
+
+@pytest.mark.parametrize(
+    "doc, message",
+    [
+        (corrections_doc(n01=fix("consistent", "consistent")), "old label was"),
+        (corrections_doc(n09=fix("any", "consistent")), "not in the labels"),
+        (corrections_doc(n01=fix("any", "maybe")), "label must be one of"),
+        (corrections_doc(n01=fix("any", "unsure")), "needs a note"),
+        (corrections_doc(n01=fix("any", "consistent", reason=" ")), "needs a reason"),
+        ({"corrections": []}, "must be"),
+    ],
+)
+def test_corrections_that_do_not_match_the_original_are_refused(tmp_path, doc, message):
+    with pytest.raises(ValueError, match=message):
+        ev.read_corrections(write(tmp_path, doc), ORIGINAL)
+
+
+def test_the_committed_corrections_apply_to_the_committed_labels():
+    from telltale.config import PROJECT_ROOT
+
+    labels_path = PROJECT_ROOT / "data" / "labels" / "narratives_validation.json"
+    corrections_path = PROJECT_ROOT / "data" / "labels" / "narratives_validation_corrections.json"
+    if not (labels_path.exists() and corrections_path.exists()):
+        pytest.skip("labels not committed here")
+    import json
+
+    original = json.loads(labels_path.read_text(encoding="utf-8"))["labels"]
+    corrected = ev.read_corrections(corrections_path, original)
+    changed = {k for k in original if corrected[k] != original[k]}
+    # n05, n19, n37 and n39, n33 flip; n21, n29, n30 become unsure (a label that was already
+    # unsure with the same note would not count as changed)
+    assert changed <= {"n05", "n19", "n37", "n39", "n33", "n21", "n29", "n30"}
+    assert {"n05", "n19", "n37", "n39", "n33"} <= changed
+    assert all(corrected[k]["label"] == "unsure" for k in ("n21", "n29", "n30"))
+
+
+def test_agreement_counts_exact_labels_and_lists_the_disagreements():
+    a = {f"n{i}": {"label": lab} for i, lab in enumerate(["consistent"] * 6 + ["inconsistent"] * 4)}
+    b = {k: dict(v) for k, v in a.items()}
+    b["n0"]["label"] = "inconsistent"
+    b["n9"]["label"] = "unsure"
+    out = ev.agreement(a, b)
+    assert (out.n, out.agree) == (10, 8)
+    assert out.disagreements == (
+        ("n0", "consistent", "inconsistent"),
+        ("n9", "inconsistent", "unsure"),
+    )
+    assert 0 < out.kappa < 1
+
+
+def test_agreement_is_perfect_for_identical_raters_and_needs_the_same_ids():
+    a = {"n1": {"label": "consistent"}, "n2": {"label": "inconsistent"}}
+    assert ev.agreement(a, a).kappa == 1.0 and ev.agreement(a, a).disagreements == ()
+    with pytest.raises(ValueError, match="same ids"):
+        ev.agreement(a, {"n1": {"label": "consistent"}})

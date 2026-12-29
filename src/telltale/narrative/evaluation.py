@@ -316,3 +316,64 @@ def exit_verdict(
     if metrics.accepted_inconsistent > 0:
         return "FAIL: the checker accepted a narrative labelled inconsistent"
     return "PASS"
+
+
+# --- corrections and a second rater -----------------------------------------------------------
+
+
+def read_corrections(
+    path: Path, labels: Mapping[str, Mapping[str, str]]
+) -> dict[str, dict[str, str]]:
+    """The original labels with Ganesh's corrections applied; the original is not changed.
+
+    The file is {"corrections": {id: {"was": old label or "any", "label": ..., "note": ...,
+    "reason": ...}}}. Raises ValueError for an unknown id, a `was` that does not match the original
+    label, an invalid label, an `unsure` without a note, or a missing reason.
+    """
+    data = json.loads(Path(path).read_text(encoding="utf-8"))
+    corrections = data.get("corrections") if isinstance(data, dict) else None
+    if not isinstance(corrections, dict):
+        raise ValueError('The corrections file must be {"corrections": {id: {...}}}.')
+    out = {sid: dict(entry) for sid, entry in labels.items()}
+    for sid, c in corrections.items():
+        if sid not in labels:
+            raise ValueError(f"{sid}: not in the labels.")
+        if c.get("was") != "any" and c.get("was") != labels[sid]["label"]:
+            raise ValueError(
+                f"{sid}: the correction says the old label was {c.get('was')!r}, "
+                f"the original is {labels[sid]['label']!r}."
+            )
+        if c.get("label") not in LABELS:
+            raise ValueError(f"{sid}: label must be one of {LABELS}, got {c.get('label')!r}.")
+        note = str(c.get("note", "")).strip()
+        if c["label"] == "unsure" and not note:
+            raise ValueError(f"{sid}: an unsure label needs a note.")
+        if not str(c.get("reason", "")).strip():
+            raise ValueError(f"{sid}: a correction needs a reason.")
+        out[sid] = {"label": c["label"], "note": note}
+    return out
+
+
+@dataclass(frozen=True)
+class Agreement:
+    n: int
+    agree: int
+    kappa: float  # Cohen's kappa over the three labels; nan if chance agreement is 1
+    disagreements: tuple[tuple[str, str, str], ...]  # (id, first rater, second rater)
+
+
+def agreement(
+    first: Mapping[str, Mapping[str, str]], second: Mapping[str, Mapping[str, str]]
+) -> Agreement:
+    """Exact-label agreement between two raters over the same ids, with Cohen's kappa."""
+    ids = sorted(first)
+    if set(ids) != set(second):
+        raise ValueError("The two raters did not label the same ids.")
+    a = [first[i]["label"] for i in ids]
+    b = [second[i]["label"] for i in ids]
+    n = len(ids)
+    agree = sum(x == y for x, y in zip(a, b, strict=True))
+    chance = sum((a.count(lab) / n) * (b.count(lab) / n) for lab in LABELS)
+    kappa = float("nan") if chance == 1 else (agree / n - chance) / (1 - chance)
+    diff = tuple((i, x, y) for i, x, y in zip(ids, a, b, strict=True) if x != y)
+    return Agreement(n, agree, kappa, diff)

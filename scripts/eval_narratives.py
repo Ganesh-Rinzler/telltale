@@ -11,6 +11,11 @@ with each rule, the sentences the direction and statistic rules could not check,
 share. Only the primary model's narratives are ever sampled or used for H4.2 and the exit (plan
 version 10).
 
+--show-labels reads Ganesh's labels (data/labels/narratives_validation.json), his corrections
+(data/labels/narratives_validation_corrections.json) and, if given, a second rater's labels, and
+prints the label metrics and the two verdicts for the corrected labels (primary) and the original
+labels (secondary). It writes nothing. The report file is a later step.
+
 --draw-sample draws the blind sample (seed 2026: up to 20 rejected and 20 accepted narratives of the
 primary model) and writes reports/narrative_label_sample.json (id, evidence, narrative; no verdict)
 and reports/narrative_label_key.json (read only after the labels exist). It refuses to overwrite
@@ -23,6 +28,7 @@ Ganesh reruns this.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -36,6 +42,7 @@ from telltale.config import (
     SKAB_RAW_DIR,
     SPLITS_DIR,
 )
+from telltale.narrative import checker
 from telltale.narrative import evaluation as ev
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS, THINK
 from telltale.narrative.generate import narrate_points
@@ -44,10 +51,13 @@ from telltale.narrative.llm import CachedClient, ResponseCache
 from telltale.narrative.narrative_config import read_narrative_config
 from telltale.narrative.prompt import build_request, prompt_sha256
 from telltale.narrative.selection import generation_order, known_digests, prompts_of, tally
+from telltale.narrative.template import template
 
 LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
 SAMPLE_PATH = PROJECT_ROOT / "reports" / "narrative_label_sample.json"
 KEY_PATH = PROJECT_ROOT / "reports" / "narrative_label_key.json"
+LABELS_PATH = PROJECT_ROOT / "data" / "labels" / "narratives_validation.json"
+CORRECTIONS_PATH = PROJECT_ROOT / "data" / "labels" / "narratives_validation_corrections.json"
 
 
 def print_model(label: str, items: list[ev.Item]) -> None:
@@ -72,11 +82,60 @@ def print_model(label: str, items: list[ev.Item]) -> None:
     print(f"  cut off (finish reason not stop): {cut}")
 
 
+def print_label_results(title: str, items: list[ev.Item], key: dict, labels: dict) -> None:
+    """Label metrics and the two verdicts for one set of labels (primary model only)."""
+    m = ev.label_metrics(key, labels)
+    rate = ev.violation_rate(items).value
+    template_passes = [
+        checker.check(template(i.evidence), i.evidence).accepted for i in items if not i.accepted
+    ]
+
+    def line(name: str, sh: ev.Share) -> str:
+        return f"  {name}: {sh.k}/{sh.n} = {sh.value:.3f}  Wilson [{sh.low:.3f}, {sh.high:.3f}]"
+
+    print(f"\n== {title} ==")
+    print(f"  sample: {m.n_rejected} rejected, {m.n_accepted} accepted; unsure {m.unsure}")
+    print(line("false rejection (consistent among labelled rejected)", m.false_rejection))
+    print(line("false accept (inconsistent among labelled accepted)", m.false_accept))
+    print(line("catch rate (rejected among labelled inconsistent)", m.catch))
+    print(
+        f"  labelled inconsistent in all: {m.inconsistent}; "
+        f"accepted labelled: {m.accepted_labelled}"
+    )
+    print(f"  H4.2: {ev.h42_verdict(rate, m)}")
+    print(f"  narrative half of the exit: {ev.exit_verdict(items, template_passes, m)}")
+
+
+def show_labels(items: list[ev.Item], rater2: Path | None) -> int:
+    """Print the label results; the primary set is the corrected labels."""
+    key = json.loads(KEY_PATH.read_text(encoding="utf-8"))
+    ids = [e["id"] for e in key["items"]]
+    original = ev.read_labels(LABELS_PATH, ids)
+    corrected = ev.read_corrections(CORRECTIONS_PATH, original)
+    changed = [i for i in ids if corrected[i] != original[i]]
+    print(f"\ncorrections applied to {len(changed)} labels: {', '.join(changed)}")
+    print_label_results("PRIMARY: corrected labels", items, key, corrected)
+    print_label_results("SECONDARY: original labels (fcc1a55)", items, key, original)
+    if rater2 is None:
+        print("\nsecond rater: no file given; its 31/40 is not reproducible from the repo")
+        return 0
+    other = ev.read_labels(rater2, ids)
+    a = ev.agreement(original, other)
+    print(f"\nsecond rater vs original labels: {a.agree}/{a.n} agree, kappa {a.kappa:.2f}")
+    print(
+        "  disagreeing ids (original, second): "
+        + ", ".join(f"{i} ({x}, {y})" for i, x, y in a.disagreements)
+    )
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
     parser.add_argument("--config", type=Path, default=CONFIGS_DIR / "narrative.json")
     parser.add_argument("--draw-sample", action="store_true", help="write the blind label sample")
+    parser.add_argument("--show-labels", action="store_true", help="print the label results")
+    parser.add_argument("--rater2", type=Path, default=None, help="second rater's labels file")
     args = parser.parse_args(argv)
 
     config = read_narrative_config(args.config)
@@ -107,6 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     for tag, items in by_model.items():
         if tag != config.model:
             print_model(f"secondary, context only: model {LETTERS[tag]} {tag}", items)
+
+    if args.show_labels:
+        return show_labels(primary, args.rater2)
 
     if args.draw_sample:
         sample = ev.draw_sample(primary)
