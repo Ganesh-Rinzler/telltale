@@ -243,14 +243,24 @@ def test_the_script_writes_settings_only_and_never_overwrites(narrative_world, t
 
 
 def real_development_prompts():
-    """The development prompts from the validation data; skip if data or models are absent."""
-    from telltale.config import CMAPSS_RAW_DIR, CONFIGS_DIR, MODELS_DIR, SKAB_RAW_DIR, SPLITS_DIR
-    from telltale.narrative.inputs import ValidationSource
+    """The development prompts from the real validation data.
 
-    try:
-        source = ValidationSource(MODELS_DIR, CONFIGS_DIR, SPLITS_DIR, CMAPSS_RAW_DIR, SKAB_RAW_DIR)
-    except (FileNotFoundError, OSError, ValueError) as problem:
-        pytest.skip(f"no models or validation data here: {problem}")
+    Skips (never fails) if the built models are absent or do not match their manifest, or if the
+    raw FD001 or SKAB data is not downloaded: CI has neither, like the other data-dependent tests.
+    """
+    from telltale.config import CMAPSS_RAW_DIR, CONFIGS_DIR, MODELS_DIR, SKAB_RAW_DIR, SPLITS_DIR
+    from telltale.data import skab_source
+    from telltale.narrative.inputs import ValidationSource
+    from telltale.serving import manifest as manifest_module
+
+    problems = manifest_module.verify_manifest(MODELS_DIR, CONFIGS_DIR, SPLITS_DIR)
+    if problems:
+        pytest.skip(f"built models are absent or do not match their manifest: {problems[0]}")
+    if not (CMAPSS_RAW_DIR / "train_FD001.txt").exists():
+        pytest.skip("raw data for cmapss_fd001 is not downloaded (train_FD001.txt missing)")
+    if not (SKAB_RAW_DIR / skab_source.DOWNLOAD_RECORD).exists():
+        pytest.skip("raw SKAB data is not downloaded")
+    source = ValidationSource(MODELS_DIR, CONFIGS_DIR, SPLITS_DIR, CMAPSS_RAW_DIR, SKAB_RAW_DIR)
     return sel.development_prompts(source)
 
 
