@@ -66,6 +66,7 @@ def test_counts_by_rule_model_and_kind(cache_path, dev_prompts, capsys):
     assert "checker.py sha256 " in out
 
 
+@pytest.mark.xfail(strict=True, reason="checker.py changes in round 2 until the freeze in TAT-92")
 def test_the_printed_hash_is_the_frozen_one(cache_path, dev_prompts, capsys):
     from test_narrative_checker_frozen import FROZEN_SHA256
 

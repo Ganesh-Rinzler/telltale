@@ -5,10 +5,13 @@ documented evidence (see evidence.check_evidence), so no path, id, row or enviro
 get into a prompt. The version and the hash of the fixed text are recorded in the narrative config
 and are in every cache entry's request (the system text is part of the request).
 
-The prompt is iterated on the development set only, at most four versions (v1 to v4; v4 is the
-last), each logged in docs/decisions.md. Which version and model are used is decided by the rule in
-the plan (highest checker pass rate on the 45 development points, ties to the later prompt), and the
-prompt is frozen before the evaluation set is touched.
+The prompt is iterated on the development set only. Round 1 used v1 to v4 (v4 chosen; the code is
+at the tag stage4-narratives-r1). Round 2 (TAT-89) allows at most two more, v5 and v6, each logged
+in docs/decisions.md: v5 is v4 with the anomaly sensor `current` named `motor_current` (the anomaly
+evidence no longer carries sensor importances; v4's text never described them). Which version and
+model are used is decided by the rule in the plan (highest checker pass rate on the 45
+development points, ties to the later prompt), and the prompt is frozen before the evaluation set
+is touched.
 """
 
 from __future__ import annotations
@@ -21,7 +24,7 @@ from typing import Any
 from telltale.narrative.evidence import check_evidence
 from telltale.narrative.llm import LlmRequest
 
-PROMPT_VERSION = "v4"
+PROMPT_VERSION = "v5"
 
 SYSTEM = (
     "You write two to four plain sentences for an engineer who is reading a model's output. "
@@ -38,7 +41,7 @@ SYSTEM = (
     "for kind anomaly (base_score), the model's average score on normal training data. "
     "Each contribution says how much a feature raises or lowers the output relative to it. "
     "Name a sensor called sensor_N or setting_N as written; write every other sensor as "
-    "'the NAME sensor', for example 'the current sensor' or 'the thermocouple sensor'. "
+    "'the NAME sensor', for example 'the motor_current sensor' or 'the thermocouple sensor'. "
     "Say what the model's output depends on. "
     "For kind rul only: mention that the interval is not explained. "
     "For kind anomaly, do not mention an interval. "

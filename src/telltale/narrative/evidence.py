@@ -32,11 +32,22 @@ DP_PERCENT = 0
 DP_SCORE = 3
 DP_RANGE_WIDTHS = 2
 
-SKAB_SENSORS: tuple[str, ...] = tuple(SENSOR_COLUMNS.values())
+# Round 2: the SKAB column "current" is written "motor_current" in narrative evidence, so that it
+# is not read as the ordinary word. The API, stored explanations and faithfulness reports keep
+# the column name; only this layer renames.
+NARRATIVE_SENSOR_NAMES: dict[str, str] = {"current": "motor_current"}
+
+
+def narrative_sensor(name: str) -> str:
+    """The name a SKAB sensor has in narrative evidence."""
+    return NARRATIVE_SENSOR_NAMES.get(name, name)
+
+
+SKAB_SENSORS: tuple[str, ...] = tuple(narrative_sensor(n) for n in SENSOR_COLUMNS.values())
 CMAPSS_SENSORS: tuple[str, ...] = tuple(FEATURE_COLUMNS)  # 3 settings and 21 sensors
 KNOWN_SENSORS: frozenset[str] = frozenset((*SKAB_SENSORS, *CMAPSS_SENSORS))
-# Ordinary English words that are also SKAB sensor names: written "the current sensor" in text.
-PLAIN_WORD_SENSORS: tuple[str, ...] = ("current", "pressure", "temperature", "voltage")
+# Ordinary English words that are also SKAB sensor names: written "the pressure sensor" in text.
+PLAIN_WORD_SENSORS: tuple[str, ...] = ("pressure", "temperature", "voltage")
 
 RUL_PHRASES = {
     "last": "latest value",
@@ -100,7 +111,6 @@ ANOMALY_SHAPE: dict[str, Any] = {
             "effect": "str",
         }
     ],
-    "top_sensors": [{"sensor": "sensor", "importance": "float"}],
     "other_contribution_score": "float",
     "deviation": {
         "outside": [{"sensor": "sensor", "range_widths": "float"}],
@@ -183,15 +193,18 @@ def anomaly_evidence(
 ) -> dict[str, Any]:
     """Evidence for one scored SKAB row, its explanation and the explainer's base score.
 
+    Round 2: no sensor importances (round 1 showed models calling an importance a contribution),
+    and the sensor `current` is named `motor_current`.
+
     margin_over_threshold is the difference of the two rounded values shown, so a reader who
     subtracts them gets the stated margin; it is positive for an alarm row and can be 0.0.
     """
-    if len(row.features) < TOP_N or len(row.sensors) < TOP_N:
-        raise ValueError(f"The explanation must list at least {TOP_N} features and sensors.")
+    if len(row.features) < TOP_N:
+        raise ValueError(f"The explanation must list at least {TOP_N} features.")
     score = round_half_up(row.score, DP_SCORE)
     limit = round_half_up(threshold, DP_SCORE)
     outside = [
-        {"sensor": name, "range_widths": round_half_up(value, DP_RANGE_WIDTHS)}
+        {"sensor": narrative_sensor(name), "range_widths": round_half_up(value, DP_RANGE_WIDTHS)}
         for name, value in row.outside[:TOP_N]
     ]
     evidence = {
@@ -203,17 +216,13 @@ def anomaly_evidence(
         "alarm": bool(row.alarm),
         "top_features": [
             {
-                "sensor": f.sensor,
+                "sensor": narrative_sensor(f.sensor),
                 "group": f.group,
                 "phrase": ANOMALY_PHRASES[f.group],
                 "contribution_score": round_half_up(f.contribution, DP_SCORE),
                 "effect": _effect(f.contribution),
             }
             for f in row.features[:TOP_N]
-        ],
-        "top_sensors": [
-            {"sensor": s.sensor, "importance": round_half_up(s.importance, DP_SCORE)}
-            for s in row.sensors[:TOP_N]
         ],
         "other_contribution_score": round_half_up(row.other_contribution, DP_SCORE),
         "deviation": {
@@ -275,5 +284,5 @@ def check_evidence(evidence: Any) -> None:
     _check_shape(SHAPES[kind], evidence, "")
     if any(f["effect"] not in EFFECTS for f in evidence["top_features"]):
         raise ValueError(f"Evidence effect must be one of {EFFECTS}.")
-    if len(evidence["top_features"]) > TOP_N or len(evidence["top_sensors"]) > TOP_N:
+    if len(evidence["top_features"]) > TOP_N or len(evidence.get("top_sensors", [])) > TOP_N:
         raise ValueError(f"Evidence lists at most {TOP_N} features and sensors.")

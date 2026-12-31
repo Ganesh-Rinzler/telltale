@@ -6,8 +6,9 @@ when the model's text is rejected or no model is available, so it must pass the 
 checker's lexicon (no causal, advice, certainty or time words) for that reason.
 
 Sensor names: a C-MAPSS sensor or setting (`sensor_4`, `setting_1`) is written as it is; every
-SKAB sensor is written "the NAME sensor" (the thermocouple sensor, the current sensor), so all of
-them read alike and an ordinary word such as "current" is never taken for a sensor by accident.
+SKAB sensor is written "the NAME sensor" (the thermocouple sensor, the motor_current sensor), so
+all of them read alike and an ordinary word such as "pressure" is never taken for a sensor by
+accident.
 """
 
 from __future__ import annotations

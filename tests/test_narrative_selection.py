@@ -235,7 +235,9 @@ def test_the_script_writes_settings_only_and_never_overwrites(narrative_world, t
     assert not config.exists()
     assert script.main(["--cache", str(cache), "--config", str(config)], prompts) == 0
     out = capsys.readouterr().out
-    assert "chosen: prompt group 1 (v4), model A" in out and "45 of 45 passed" in out
+    assert (
+        f"chosen: prompt group 1 ({pr.PROMPT_VERSION}), model A" in out and "45 of 45 passed" in out
+    )
     assert read_narrative_config(config).model == CANDIDATES["A"]
     before = config.read_text(encoding="utf-8")
     assert script.main(["--cache", str(cache), "--config", str(config)], prompts) == 1

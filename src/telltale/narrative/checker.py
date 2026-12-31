@@ -240,8 +240,6 @@ def evidence_numbers(evidence: Mapping[str, Any]) -> list[EvNumber]:
         add(e["other_contribution_score"], DP_SCORE, "score", "other_contribution_score")
         for f in e["top_features"]:
             add(f["contribution_score"], DP_SCORE, "score", "contribution_score")
-        for s in e["top_sensors"]:
-            add(s["importance"], DP_SCORE, "score", "importance")
         for o in e["deviation"]["outside"]:
             add(o["range_widths"], DP_RANGE_WIDTHS, "range_widths", "range_widths")
         d = e["deviation"]
@@ -256,7 +254,7 @@ def evidence_numbers(evidence: Mapping[str, Any]) -> list[EvNumber]:
 def evidence_sensors(evidence: Mapping[str, Any]) -> set[str]:
     """Every sensor the evidence names."""
     names = {f["sensor"] for f in evidence["top_features"]}
-    names |= {s["sensor"] for s in evidence["top_sensors"]}
+    names |= {s["sensor"] for s in evidence.get("top_sensors", [])}
     if evidence["kind"] == "anomaly":
         names |= {o["sensor"] for o in evidence["deviation"]["outside"]}
     return names

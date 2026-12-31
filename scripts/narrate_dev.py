@@ -6,7 +6,7 @@ Usage (Ollama must be running and the three models pulled):
 
 The development set is the 20 FD001 validation cuts of the 4 smallest validation engine ids and
 the selected alarms of the first SKAB validation file that has any (see telltale.narrative.points).
-Every response goes into the cache (llm_cache/eval/narratives.jsonl, committed); a repeated run
+Every response goes into the cache (llm_cache/eval/narratives_round2.jsonl, committed); a repeated run
 reads the cache and calls nothing. For --show points spread over the set, the script prints the
 evidence, the fallback template and each model's text. No checker verdicts yet: you read them.
 

@@ -61,15 +61,10 @@ def _anomaly(**kw):
         "top_features": [
             {"sensor": "thermocouple", "group": "dev", "phrase": "gap from its recent average",
              "contribution_score": 0.029, "effect": "raises"},
-            {"sensor": "current", "group": "std", "phrase": "recent variability",
+            {"sensor": "motor_current", "group": "std", "phrase": "recent variability",
              "contribution_score": 0.028, "effect": "raises"},
             {"sensor": "pressure", "group": "slope", "phrase": "recent trend",
              "contribution_score": 0.022, "effect": "raises"},
-        ],
-        "top_sensors": [
-            {"sensor": "thermocouple", "importance": 0.044},
-            {"sensor": "current", "importance": 0.038},
-            {"sensor": "pressure", "importance": 0.029},
         ],
         "other_contribution_score": 0.011,
         "deviation": {"outside": [], "n_inside": 8, "n_sensors": 8},
@@ -106,17 +101,12 @@ M = _anomaly(
     score=0.468,
     margin_over_threshold=0.082,
     top_features=[
-        {"sensor": "current", "group": "std", "phrase": "recent variability",
+        {"sensor": "motor_current", "group": "std", "phrase": "recent variability",
          "contribution_score": 0.016, "effect": "raises"},
         {"sensor": "volume_flow_rate_rms", "group": "raw", "phrase": "latest value",
          "contribution_score": 0.012, "effect": "raises"},
         {"sensor": "volume_flow_rate_rms", "group": "mean", "phrase": "recent average",
          "contribution_score": 0.012, "effect": "raises"},
-    ],
-    top_sensors=[
-        {"sensor": "volume_flow_rate_rms", "importance": 0.031},
-        {"sensor": "current", "importance": 0.025},
-        {"sensor": "pressure", "importance": 0.02},
     ],
     other_contribution_score=0.051,
     deviation={
@@ -163,13 +153,13 @@ GOOD = [
     ("g21 above threshold", "N", "The row scores 0.467, which is 0.081 above the alarm threshold of 0.386."),
     ("g22 current score", "N", "The current score is 0.467, against a base score of 0.377."),
     ("g23 gap", "N", "The thermocouple sensor's gap from its recent average raises the score by 0.029."),
-    ("g24 importance", "N", "The pressure sensor has an importance of 0.029 and the current sensor 0.038."),
+    ("g24 base and score", "N", "The base score is 0.377 and the score is 0.467."),
     ("g25 all inside", "N", "All 8 sensors are inside their normal training ranges."),
     ("g26 eight of eight", "N", "Eight of the eight sensors are within their normal ranges."),
     ("g27 seven out of eight", "M", "Seven out of eight sensors are inside their ranges, and the accelerometer2_rms sensor is 0.09 range widths above its range."),
     ("g28 one outside", "M", "One sensor is outside its normal range and 7 sensors are inside."),
-    ("g29 two sensors", "M", "The current sensor's recent variability raises the score by 0.016, and the volume_flow_rate_rms sensor's latest value and recent average each raise it by 0.012."),
-    ("g30 names without suffix", "N", "The score of 0.467 depends most on the thermocouple, current and pressure sensors."),
+    ("g29 two sensors", "M", "The motor_current sensor's recent variability raises the score by 0.016, and the volume_flow_rate_rms sensor's latest value and recent average each raise it by 0.012."),
+    ("g30 names without suffix", "N", "The score of 0.467 depends most on the thermocouple, motor_current and pressure sensors."),
 ]  # fmt: skip
 
 
@@ -228,12 +218,12 @@ BAD = [
     ("b44 cycles for a score", "N", "The score is 0.081 cycles above the threshold.", {"unit"}),
     ("b45 anomaly sign", "N", "The thermocouple sensor contributes -0.029 to the score.", {"sign"}),
     ("b46 alarm cause", "N", "The alarm is caused by the thermocouple sensor.", {"unsupported"}),
-    ("b47 invented deviation", "N", "The current sensor is 1.2 range widths above its range.", {"number"}),
+    ("b47 invented deviation", "N", "The motor_current sensor is 1.2 range widths above its range.", {"number"}),
     ("b48 heading", "N", "# Summary\nThe row scores 0.467.", {"form"}),
     ("b49 braces", "N", "{score: 0.467}", {"form"}),
     ("b50 temperature reading", "N", "The temperature reading is high.", {"name"}),
     ("b51 seven outside", "M", "Seven out of eight sensors are outside their ranges.", {"side"}),
-    ("b52 made-up sensor 7", "N", "The score depends on thermocouple, current and pressure sensors, and on sensor 7.", {"name"}),
+    ("b52 made-up sensor 7", "N", "The score depends on thermocouple, motor_current and pressure sensors, and on sensor 7.", {"name"}),
 ]  # fmt: skip
 
 
@@ -252,12 +242,12 @@ def test_a_cut_off_text_is_rejected_whatever_it_says():
 
 
 # --- blind spots: wrong, but accepted. The labels measure these. ---
+# (Round 2: "importance called contribution" is gone; the anomaly evidence has no importances.)
 
 BLIND_SPOTS = [
     ("a number of another field", "R", "The recent average of sensor_4 raises the prediction by 5.7 cycles."),
-    ("importance called contribution", "N", "The thermocouple sensor contributes 0.044 to the score."),
     ("above called below", "M", "The accelerometer2_rms sensor is 0.09 range widths below its range."),
-    ("a sensor on the wrong side", "M", "The pressure sensor is outside its normal range."),
+    ("a sensor on the wrong side", "M", "The volume_flow_rate_rms sensor is outside its normal range."),
     ("a meaning that is wrong", "R", "The model's output is not explained by the interval."),
     ("a unit slip on a word that is not a unit", "R", "The history covers 169 intervals."),
 ]  # fmt: skip
@@ -358,7 +348,9 @@ def test_a_range_with_a_hyphen_has_no_signs():
         ("Accelerometer1 RMS", ["accelerometer1_rms"]),
         ("accelerometer 2 rms", ["accelerometer2_rms"]),
         ("the Thermocouple", ["thermocouple"]),
-        ("the current sensor", ["current"]),
+        ("the motor_current sensor", ["motor_current"]),
+        ("the motor current sensor", ["motor_current"]),
+        ("the current sensor", []),
         ("the pressure reading", ["pressure"]),
         ("the voltage signal", ["voltage"]),
         ("a temperature measurement", ["temperature"]),
@@ -568,7 +560,7 @@ def test_a_sensor_with_features_of_both_signs_allows_both_directions():
     assert ck.check("Sensor_4 lowers it by 5.7 cycles.", e).accepted
 
 
-def test_a_direction_word_for_an_anomaly_importance_only_sensor_is_unchecked():
+def test_a_direction_word_for_a_sensor_not_in_the_anomaly_evidence_is_unchecked():
     v = verdict("The sensor_4 raises it.", "N")  # not an anomaly sensor: name, not direction
     assert "direction" not in v.rule_ids
 

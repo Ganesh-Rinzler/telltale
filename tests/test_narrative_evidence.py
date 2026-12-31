@@ -187,8 +187,40 @@ def test_anomaly_evidence_has_exactly_the_documented_keys(narrative_world):
     e = narrative_world.anomaly_evidence
     assert set(e) == set(ANOMALY_SHAPE)
     assert set(e["deviation"]) == set(ANOMALY_SHAPE["deviation"])
-    assert len(e["top_features"]) == len(e["top_sensors"]) == TOP_N
+    assert len(e["top_features"]) == TOP_N
     check_evidence(e)
+
+
+def test_anomaly_evidence_has_no_importance_anywhere_and_refuses_a_dict_that_has_one(
+    narrative_world,
+):
+    e = narrative_world.anomaly_evidence
+    assert "top_sensors" not in e and "top_sensors" not in ANOMALY_SHAPE
+    assert "importance" not in json.dumps(e)
+    with_importance = copy.deepcopy(e)
+    with_importance["top_sensors"] = [{"sensor": "pressure", "importance": 0.03}]
+    with pytest.raises(ValueError, match="keys"):
+        check_evidence(with_importance)
+
+
+def test_the_current_sensor_is_named_motor_current_in_the_narrative_layer_only(narrative_world):
+    assert "motor_current" in ev.SKAB_SENSORS and "current" not in ev.SKAB_SENSORS
+    assert ev.narrative_sensor("current") == "motor_current"
+    assert ev.narrative_sensor("pressure") == "pressure"
+    assert ev.narrative_sensor("sensor_4") == "sensor_4"
+    row = replace(
+        narrative_world.anomaly_rows[0],
+        outside=[("current", 1.5)],
+        features=[replace(f, sensor="current") for f in narrative_world.anomaly_rows[0].features],
+    )
+    e = ev.anomaly_evidence(row, narrative_world.threshold, 8, narrative_world.base_score)
+    assert e["deviation"]["outside"] == [{"sensor": "motor_current", "range_widths": 1.5}]
+    assert {f["sensor"] for f in e["top_features"]} == {"motor_current"}
+    assert "current" not in {*(f["sensor"] for f in e["top_features"])}
+    with pytest.raises(ValueError, match="sensor"):  # the raw column name is not evidence
+        bad = copy.deepcopy(e)
+        bad["top_features"][0]["sensor"] = "current"
+        check_evidence(bad)
 
 
 def test_anomaly_numbers_use_their_decimals(narrative_world):
@@ -220,7 +252,7 @@ def test_anomaly_features_have_known_groups_and_matching_effects(narrative_world
         assert f["group"] in ev.ANOMALY_PHRASES
         assert f["phrase"] == ev.ANOMALY_PHRASES[f["group"]]
         assert f["effect"] == ("raises" if f["contribution_score"] > 0 else "lowers")
-    assert all(s["sensor"] in ev.SKAB_SENSORS for s in e["top_sensors"])
+    assert all(f["sensor"] in ev.SKAB_SENSORS for f in e["top_features"])
 
 
 def test_a_deviation_that_rounds_to_zero_is_left_out(narrative_world):
@@ -228,7 +260,7 @@ def test_a_deviation_that_rounds_to_zero_is_left_out(narrative_world):
         narrative_world.anomaly_rows[0], outside=[("pressure", 0.001), ("current", -1.234)]
     )
     e = ev.anomaly_evidence(row, narrative_world.threshold, 8, narrative_world.base_score)
-    assert e["deviation"]["outside"] == [{"sensor": "current", "range_widths": -1.23}]
+    assert e["deviation"]["outside"] == [{"sensor": "motor_current", "range_widths": -1.23}]
 
 
 def test_deviations_are_at_most_three_in_the_given_order(narrative_world):
