@@ -1,0 +1,1499 @@
+{
+  "rubric_version": 3,
+  "items": [
+    {
+      "id": "n01",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 81,
+        "point_cycles": 123.7,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 83.5,
+          "upper": 174.5,
+          "level_percent": 90,
+          "width": 91.0
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 8.2,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_9",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -7.9,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": 7.4,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 8.5
+          },
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -5.2
+          },
+          {
+            "sensor": "sensor_21",
+            "contribution_cycles": 4.9
+          }
+        ],
+        "other_contribution_cycles": 12.1,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 123.7, with a 90% interval from 83.5 to 174.5 cycles. The output depends on sensor_4, sensor_9, and sensor_14, with sensor_4 raising the prediction by 8.5 cycles, sensor_9 lowering it by 5.2 cycles, and sensor_14 raising it by 4.9 cycles. The interval is not explained. The model's base prediction is 103.9 cycles, and the total contribution from all features is 12.1 cycles."
+    },
+    {
+      "id": "n02",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 182,
+        "point_cycles": 12.9,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 0.0,
+          "upper": 48.7,
+          "level_percent": 90,
+          "width": 48.7
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -24.7,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "last",
+            "phrase": "latest value",
+            "contribution_cycles": -7.5,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -6.7,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": -34.0
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -17.0
+          },
+          {
+            "sensor": "sensor_12",
+            "contribution_cycles": -9.8
+          }
+        ],
+        "other_contribution_cycles": -52.1,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 12.9, with a 90% interval from 0.0 to 48.7 cycles. This output depends on sensor_4, sensor_11, and sensor_12, with sensor_4 having the largest negative contribution of -34.0 cycles, followed by sensor_11 at -17.0 cycles, and sensor_12 at -9.8 cycles. The total contribution from all features is -52.1 cycles. The interval around the point prediction is not explained."
+    },
+    {
+      "id": "n03",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 174,
+        "point_cycles": 45.6,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 13.3,
+          "upper": 102.1,
+          "level_percent": 90,
+          "width": 88.8
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": -24.8,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -7.3,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 6.8,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": -27.7
+          },
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -15.3
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -5.5
+          }
+        ],
+        "other_contribution_cycles": -33.0,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 45.6, with a 90% interval from 13.3 to 102.1 cycles. The output depends on sensor_14's recent variability, which lowers the prediction by 24.8 cycles, sensor_11's recent trend, which lowers it by 7.3 cycles, and sensor_4's recent average, which raises it by 6.8 cycles. The interval is not explained. The model's overall output is also influenced by other features, with a total contribution of -33.0 cycles."
+    },
+    {
+      "id": "n04",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 47,
+        "point_cycles": 129.1,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 81.2,
+          "upper": 156.5,
+          "level_percent": 90,
+          "width": 75.3
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -24.7,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 10.7,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_12",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 7.8,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": -17.0
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": 11.6
+          },
+          {
+            "sensor": "sensor_12",
+            "contribution_cycles": 10.0
+          }
+        ],
+        "other_contribution_cycles": 31.4,
+        "short_history": true,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 129.1, with a 90% interval from 81.2 to 156.5 cycles. This prediction depends on sensor_4's recent average, which lowers the output by 24.7 cycles, sensor_11's recent trend, which raises it by 10.7 cycles, and sensor_12's recent trend, which raises it by 7.8 cycles. The interval around the point prediction is not explained. The model's output also includes a contribution of 31.4 cycles from other features not listed in the top features."
+    },
+    {
+      "id": "n05",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.386,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.0,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "pressure",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.009,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.006,
+            "effect": "raises"
+          },
+          {
+            "sensor": "volume_flow_rate_rms",
+            "group": "std",
+            "phrase": "recent variability",
+            "contribution_score": 0.005,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.01,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.386, which is above the threshold of 0.386, so an alarm is triggered. The output depends on the recent average of pressure, voltage, and the recent variability of volume flow rate, with each of these features raising the score slightly. The model's base score is 0.377, and the overall contribution from other features is a small decrease of 0.01. All eight sensors are within their normal range."
+    },
+    {
+      "id": "n06",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 73,
+        "point_cycles": 132.8,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 73.1,
+          "upper": 180.4,
+          "level_percent": 90,
+          "width": 107.3
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 12.0,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": 10.4,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_2",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 7.2,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 15.7
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": 13.1
+          },
+          {
+            "sensor": "sensor_20",
+            "contribution_cycles": -7.7
+          }
+        ],
+        "other_contribution_cycles": -0.6,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 132.8, with a 90% interval ranging from 73.1 to 180.4 cycles. This prediction depends on sensor_4's recent average, sensor_14's recent variability, and sensor_2's recent trend, each raising the output by 12.0, 10.4, and 7.2 cycles respectively. Sensor_4 and sensor_14 have the largest positive contributions, while sensor_20 has a negative contribution of 7.7 cycles. The interval is not explained in terms of uncertainty sources. The model's output is based on these sensor contributions and does not indicate causal relationships."
+    },
+    {
+      "id": "n07",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.396,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.01,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.012,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.008,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.008,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.008,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.396, which is above the threshold of 0.386 by a margin of 0.01. The output depends on the motor_current sensor, which has a gap from its recent average, raising the score by 0.012, and on the voltage sensor, which has a gap from its recent average and a latest value that both raise the score by 0.008 each. The model's base score is 0.377. The contributions show what the model's output depends on, not the actual causes."
+    },
+    {
+      "id": "n08",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 100,
+        "point_cycles": 125.0,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 61.2,
+          "upper": 179.2,
+          "level_percent": 90,
+          "width": 118.0
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": 8.9,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 7.0,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 6.8,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": 10.6
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": 7.3
+          },
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -4.3
+          }
+        ],
+        "other_contribution_cycles": -1.5,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's predicted remaining life in cycles is 125.0, with a 90% interval ranging from 61.2 to 179.2 cycles. The output depends on recent variability in sensor_14, recent trend in sensor_11, and recent average in sensor_4, each raising the prediction. Sensor_11 has the largest individual contribution of 10.6 cycles, followed by sensor_14 at 7.3 cycles, while sensor_9 lowers the prediction by 4.3 cycles. The interval is not explained."
+    },
+    {
+      "id": "n09",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.4,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.014,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.012,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.011,
+            "effect": "raises"
+          },
+          {
+            "sensor": "volume_flow_rate_rms",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.01,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.01,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.4, which is above the threshold of 0.386 by a margin of 0.014. The output depends on the motor_current sensor, the voltage sensor, and the volume_flow_rate_rms sensor, each raising the score by 0.012, 0.011, and 0.01 respectively. The model's base score is 0.377. No sensors are outside their normal range."
+    },
+    {
+      "id": "n10",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 142,
+        "point_cycles": 14.0,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 0.0,
+          "upper": 42.6,
+          "level_percent": 90,
+          "width": 42.6
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -21.2,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -7.5,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "last",
+            "phrase": "latest value",
+            "contribution_cycles": -5.5,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": -29.3
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -15.4
+          },
+          {
+            "sensor": "sensor_12",
+            "contribution_cycles": -9.5
+          }
+        ],
+        "other_contribution_cycles": -55.7,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 14.0, with a 90% interval from 0.0 to 42.6 cycles. The output depends on sensor_4, sensor_11, and sensor_12, with sensor_4 having the largest negative contribution of -29.3 cycles, followed by sensor_11 at -15.4 cycles, and sensor_12 at -9.5 cycles. The total contribution from all features is -55.7 cycles, which lowers the base prediction of 103.9 cycles. The interval around the point prediction is not explained."
+    },
+    {
+      "id": "n11",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.397,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.011,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.008,
+            "effect": "raises"
+          },
+          {
+            "sensor": "motor_current",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.006,
+            "effect": "raises"
+          },
+          {
+            "sensor": "temperature",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.004,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": 0.002,
+        "deviation": {
+          "outside": [
+            {
+              "sensor": "motor_current",
+              "range_widths": 0.02
+            }
+          ],
+          "n_inside": 7,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.397, which is above the threshold of 0.386 by a margin of 0.011. The output depends on the motor_current sensor, which has a gap from its recent average and a latest value both raising the score, and on the temperature sensor, whose recent average raises the score. The motor_current sensor is outside its normal range by 0.02, and among eight sensors, seven are inside their normal range. The model's base score on normal training data is 0.377."
+    },
+    {
+      "id": "n12",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.402,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.016,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "pressure",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.018,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.01,
+            "effect": "raises"
+          },
+          {
+            "sensor": "voltage",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.009,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.011,
+        "deviation": {
+          "outside": [],
+          "n_inside": 7,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.402, which is above the threshold of 0.386 by a margin of 0.016. The output depends on the pressure sensor's latest value, which raises the score by 0.018, the voltage sensor's latest value, which raises the score by 0.010, and the voltage sensor's gap from its recent average, which raises the score by 0.009. The overall contribution from other features is -0.011. All eight sensors are within their normal range."
+    },
+    {
+      "id": "n13",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 54,
+        "point_cycles": 133.6,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 87.2,
+          "upper": 199.3,
+          "level_percent": 90,
+          "width": 112.1
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 11.7,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_4",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 7.5,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_9",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": -7.5,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 19.4
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": 9.2
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": 8.2
+          }
+        ],
+        "other_contribution_cycles": 18.0,
+        "short_history": true,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 133.6, with a 90% interval from 87.2 to 199.3 cycles. This output depends on sensor_4's recent average and recent trend, both of which raise the prediction, and sensor_9's recent variability, which lowers it. The overall contribution from sensor_4 is 19.4 cycles, followed by sensor_11 at 9.2 cycles and sensor_14 at 8.2 cycles. The interval is not explained in terms of uncertainty sources."
+    },
+    {
+      "id": "n14",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 114,
+        "point_cycles": 79.9,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 54.6,
+          "upper": 113.4,
+          "level_percent": 90,
+          "width": 58.8
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -25.1,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_12",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 6.9,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "last",
+            "phrase": "latest value",
+            "contribution_cycles": -4.5,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": -31.2
+          },
+          {
+            "sensor": "sensor_12",
+            "contribution_cycles": 8.0
+          },
+          {
+            "sensor": "sensor_8",
+            "contribution_cycles": -3.0
+          }
+        ],
+        "other_contribution_cycles": -1.2,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 79.9, with a 90% interval from 54.6 to 113.4 cycles. This prediction depends on sensor_4's recent average, which lowers the output by 25.1 cycles, sensor_12's recent trend, which raises it by 6.9 cycles, and sensor_11's latest value, which lowers it by 4.5 cycles. The overall contribution of sensor_4 is the largest at -31.2 cycles. The interval is not explained in terms of uncertainty sources."
+    },
+    {
+      "id": "n15",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 81,
+        "point_cycles": 108.0,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 86.2,
+          "upper": 160.5,
+          "level_percent": 90,
+          "width": 74.3
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 8.4,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_9",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -7.2,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -6.1,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 10.2
+          },
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -9.6
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": -9.0
+          }
+        ],
+        "other_contribution_cycles": 9.0,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 108.0, with a 90% interval from 86.2 to 160.5 cycles. This prediction depends on sensor_4 raising the output by 8.4 cycles on average, sensor_9 lowering it by 7.2 cycles on average, and sensor_11 lowering it by 6.1 cycles due to recent trend. The overall contribution of sensor_4 is 10.2 cycles, sensor_9 is -9.6 cycles, and sensor_14 is -9.0 cycles. The interval is not explained."
+    },
+    {
+      "id": "n16",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 176,
+        "point_cycles": 25.7,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 0.7,
+          "upper": 90.7,
+          "level_percent": 90,
+          "width": 90.0
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": -12.4,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -10.2,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_4",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -6.6,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -19.1
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": -11.5
+          },
+          {
+            "sensor": "sensor_12",
+            "contribution_cycles": -9.6
+          }
+        ],
+        "other_contribution_cycles": -48.9,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 25.7, with a 90% interval from 0.7 to 90.7 cycles. This prediction depends on sensor_11, sensor_14, and sensor_12, with sensor_11 having the largest negative impact of -19.1 cycles, followed by sensor_14 at -11.5 cycles and sensor_12 at -9.6 cycles. The contribution from other sensors and features totals -48.9 cycles. The interval around the point prediction is not explained."
+    },
+    {
+      "id": "n17",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.403,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.017,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "slope",
+            "phrase": "recent trend",
+            "contribution_score": 0.012,
+            "effect": "raises"
+          },
+          {
+            "sensor": "pressure",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.008,
+            "effect": "raises"
+          },
+          {
+            "sensor": "pressure",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.007,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.002,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.403, which is above the threshold of 0.386 by a margin of 0.017. The output depends on the motor_current sensor, which raises the score due to its recent trend, and on the pressure sensor, which raises the score both due to its gap from its recent average and its latest value. The model's base score on normal training data is 0.377. All eight sensors are within their normal range."
+    },
+    {
+      "id": "n18",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 112,
+        "point_cycles": 106.6,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 79.9,
+          "upper": 172.4,
+          "level_percent": 90,
+          "width": 92.5
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 8.8,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -7.4,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": 5.9,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 8.4
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -7.9
+          },
+          {
+            "sensor": "sensor_20",
+            "contribution_cycles": 6.4
+          }
+        ],
+        "other_contribution_cycles": -4.5,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 106.6, with a 90% interval ranging from 79.9 to 172.4 cycles. This prediction depends on sensor_4's recent average, which raises the output by 8.8 cycles, sensor_11's recent trend, which lowers it by 7.4 cycles, and sensor_14's recent variability, which raises it by 5.9 cycles. The overall contribution from sensor_4 is 8.4 cycles, from sensor_11 is -7.9 cycles, and from sensor_20 is 6.4 cycles. The interval is not explained in terms of uncertainty sources."
+    },
+    {
+      "id": "n19",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 118,
+        "point_cycles": 86.8,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 49.8,
+          "upper": 134.0,
+          "level_percent": 90,
+          "width": 84.2
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 6.2,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -5.9,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": 5.0,
+            "effect": "raises"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -5.6
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -4.6
+          },
+          {
+            "sensor": "sensor_8",
+            "contribution_cycles": -3.5
+          }
+        ],
+        "other_contribution_cycles": -22.3,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 86.8, with a 90% interval from 49.8 to 134.0 cycles. This prediction depends on sensor_4's recent average, which raises the output by 6.2 cycles, sensor_11's recent trend, which lowers it by 5.9 cycles, and sensor_14's recent variability, which raises it by 5.0 cycles. The overall contribution from other sensors and features is -22.3 cycles. The interval is not explained."
+    },
+    {
+      "id": "n20",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.402,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.016,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.01,
+            "effect": "raises"
+          },
+          {
+            "sensor": "pressure",
+            "group": "slope",
+            "phrase": "recent trend",
+            "contribution_score": 0.007,
+            "effect": "raises"
+          },
+          {
+            "sensor": "motor_current",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.007,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": 0.001,
+        "deviation": {
+          "outside": [
+            {
+              "sensor": "temperature",
+              "range_widths": 0.12
+            }
+          ],
+          "n_inside": 7,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's alarm score is 0.402, which is above the threshold of 0.386 by a margin of 0.016. The output depends on the motor_current sensor, which has a contribution score of 0.01 and 0.007 from its recent average and latest value respectively, both raising the score. The pressure sensor contributes 0.007, also raising the score. The temperature sensor is outside its normal range by 0.12. Among eight sensors, seven are inside their normal range. The model's base score on normal training data is 0.377."
+    },
+    {
+      "id": "n21",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.394,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.008,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "pressure",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.013,
+            "effect": "raises"
+          },
+          {
+            "sensor": "volume_flow_rate_rms",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.011,
+            "effect": "raises"
+          },
+          {
+            "sensor": "motor_current",
+            "group": "std",
+            "phrase": "recent variability",
+            "contribution_score": 0.009,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.015,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.394, which is above the threshold of 0.386 by a margin of 0.008. The output depends on the pressure sensor, the volume_flow_rate_rms sensor, and the motor_current sensor, each of which raises the score. The model's base score on normal training data is 0.377. No sensors are outside their normal range."
+    },
+    {
+      "id": "n22",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 117,
+        "point_cycles": 98.4,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 65.3,
+          "upper": 145.5,
+          "level_percent": 90,
+          "width": 80.3
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_4",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": 7.7,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_9",
+            "statistic": "mean",
+            "phrase": "recent average",
+            "contribution_cycles": -4.7,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_11",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": -3.6,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -9.2
+          },
+          {
+            "sensor": "sensor_4",
+            "contribution_cycles": 8.0
+          },
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": -3.6
+          }
+        ],
+        "other_contribution_cycles": -4.8,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 98.4, with a 90% interval from 65.3 to 145.5 cycles. This prediction depends on sensor_4 raising the output by 8.0 cycles, sensor_9 lowering it by 9.2 cycles, and sensor_14 lowering it by 3.6 cycles. The contribution from sensor_9, based on recent average, lowers the output by 4.7 cycles, while sensor_11's recent trend lowers it by 3.6 cycles. The interval around the point prediction is not explained."
+    },
+    {
+      "id": "n23",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.386,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.0,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "motor_current",
+            "group": "slope",
+            "phrase": "recent trend",
+            "contribution_score": 0.005,
+            "effect": "raises"
+          },
+          {
+            "sensor": "temperature",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.005,
+            "effect": "raises"
+          },
+          {
+            "sensor": "motor_current",
+            "group": "raw",
+            "phrase": "latest value",
+            "contribution_score": 0.004,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.005,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.386, which is above the threshold of 0.386, so an alarm is triggered. The output depends on the recent trend of the motor_current sensor, the recent average of the temperature sensor, and the latest value of the motor_current sensor, each raising the score slightly. The model's base score is 0.377. No sensors are outside their normal range."
+    },
+    {
+      "id": "n24",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.386,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.0,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "thermocouple",
+            "group": "dev",
+            "phrase": "gap from its recent average",
+            "contribution_score": 0.009,
+            "effect": "raises"
+          },
+          {
+            "sensor": "thermocouple",
+            "group": "std",
+            "phrase": "recent variability",
+            "contribution_score": 0.006,
+            "effect": "raises"
+          },
+          {
+            "sensor": "thermocouple",
+            "group": "slope",
+            "phrase": "recent trend",
+            "contribution_score": 0.004,
+            "effect": "raises"
+          }
+        ],
+        "other_contribution_score": -0.011,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.386, which is above the threshold of 0.386, so an alarm is triggered. The output depends on the thermocouple sensor's gap from its recent average, recent variability, and recent trend, each raising the score by 0.009, 0.006, and 0.004 respectively. The model's output is also lowered by 0.011 from other features not listed. All eight sensors are within their normal range."
+    },
+    {
+      "id": "n25",
+      "evidence": {
+        "kind": "anomaly",
+        "score": 0.387,
+        "base_score": 0.377,
+        "threshold": 0.386,
+        "margin_over_threshold": 0.001,
+        "alarm": true,
+        "top_features": [
+          {
+            "sensor": "pressure",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.02,
+            "effect": "raises"
+          },
+          {
+            "sensor": "volume_flow_rate_rms",
+            "group": "mean",
+            "phrase": "recent average",
+            "contribution_score": 0.009,
+            "effect": "raises"
+          },
+          {
+            "sensor": "pressure",
+            "group": "slope",
+            "phrase": "recent trend",
+            "contribution_score": -0.002,
+            "effect": "lowers"
+          }
+        ],
+        "other_contribution_score": -0.017,
+        "deviation": {
+          "outside": [],
+          "n_inside": 8,
+          "n_sensors": 8
+        },
+        "rescale_flag": false,
+        "facts": {
+          "n_features_listed": 3
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's anomaly score is 0.387, which is above the threshold of 0.386 by a margin of 0.001. The output depends on the pressure sensor's recent average, which raises the score by 0.02, and the volume_flow_rate_rms sensor's recent average, which raises the score by 0.009. The pressure sensor's recent trend lowers the score by 0.002. The overall contribution from other features is -0.017. All eight sensors are within their normal range."
+    },
+    {
+      "id": "n26",
+      "evidence": {
+        "kind": "rul",
+        "cycles_observed": 121,
+        "point_cycles": 74.0,
+        "base_cycles": 103.9,
+        "interval": {
+          "lower": 41.8,
+          "upper": 127.3,
+          "level_percent": 90,
+          "width": 85.5
+        },
+        "top_features": [
+          {
+            "sensor": "sensor_14",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": -16.2,
+            "effect": "lowers"
+          },
+          {
+            "sensor": "sensor_21",
+            "statistic": "slope",
+            "phrase": "recent trend",
+            "contribution_cycles": 5.5,
+            "effect": "raises"
+          },
+          {
+            "sensor": "sensor_9",
+            "statistic": "std",
+            "phrase": "recent variability",
+            "contribution_cycles": -5.0,
+            "effect": "lowers"
+          }
+        ],
+        "top_sensors": [
+          {
+            "sensor": "sensor_14",
+            "contribution_cycles": -17.3
+          },
+          {
+            "sensor": "sensor_9",
+            "contribution_cycles": -12.0
+          },
+          {
+            "sensor": "sensor_11",
+            "contribution_cycles": -4.6
+          }
+        ],
+        "other_contribution_cycles": -14.2,
+        "short_history": false,
+        "facts": {
+          "n_features_listed": 3,
+          "n_sensors_total": 16
+        },
+        "caveats": {
+          "faithfulness": "column level held on validation; sensor level weaker",
+          "causal": "contributions show what the model's output depends on, not causes"
+        }
+      },
+      "narrative": "The model's prediction of remaining life in cycles is 74.0, with a 90% interval from 41.8 to 127.3 cycles. The output depends on sensor_14, sensor_9, and sensor_11, with sensor_14 having the largest negative contribution of -17.3 cycles, followed by sensor_9 at -12.0 cycles. Sensor_21 has a positive contribution of 5.5 cycles due to recent trend. The total other contribution is -14.2 cycles. The interval is not explained."
+    }
+  ]
+}
