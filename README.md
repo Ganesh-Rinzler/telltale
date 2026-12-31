@@ -146,9 +146,11 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is merged into `dev` with its exit criterion passed on a band's upper edge (see above); it is not yet released or tagged.
 
+Stage 4 narrative evaluation ran in two rounds, and neither passed the narrative half of the exit: the checker accepted narratives that hand labels marked inconsistent. The API therefore shows the template narrative, built from the evidence, and never calls an LLM at runtime. The LLM narrator, its cache and both evaluation reports are kept as the evaluated attempt: `reports/stage4_validation_narratives.md` (round 1) and `reports/stage4_validation_narratives_round2.md` (round 2). Round 2 is reproduced with `uv run python scripts/eval_narratives.py --show-labels --rater2 data/labels/narratives_round2_rater2.json`. No narrative metric is quoted here; the reports give them with their intervals.
+
 ## Reproducing the round-1 narrative evaluation
 
-Stage 4's first narrative evaluation (round 1) is tagged `stage4-narratives-r1`. The code at the head of the branch changes for round 2, so reproduce round 1 from the tag in a separate worktree. `models/` and `data/raw/` are not committed, so point the worktree at the main folder's copies:
+Stage 4's first narrative evaluation (round 1) is tagged `stage4-narratives-r1`. Round 2's code is at the head of the branch, so reproduce round 1 from the tag in a separate worktree. `models/` and `data/raw/` are not committed, so point the worktree at the main folder's copies:
 
 ```bash
 git worktree add ../telltale-r1 stage4-narratives-r1

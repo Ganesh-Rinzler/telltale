@@ -146,7 +146,7 @@ def build_report(
         out.append(
             f"- A second rater labelled the same {len(key['items'])}. As recorded in its file, the rater is "
             f'"{rater2_info.get("rater", "not recorded")}" and the conditions were: '
-            f"{rater2_info.get('conditions', 'not recorded')} Agreement is reported below; "
+            f"{rater2_info.get('conditions', 'not recorded').rstrip('. ')}. Agreement is reported below; "
             "disagreements are reported only."
         )
     else:
@@ -178,6 +178,9 @@ def build_report(
         f"With {n_rej} rejected and {n_acc} accepted narratives labelled, the intervals are wide. "
         "Zero misses among 20 accepted narratives would bound the false-accept rate only to about "
         "14% (exact one-sided) or 16.1% (two-sided Wilson).",
+        "",
+        "H4.2's verdict is decided by its first condition, the raw violation rate against 5%, "
+        "before any label is used; the catch rate above is reported but did not enter the verdict.",
         "",
         "### `unsure` labels, verbatim",
         "",
