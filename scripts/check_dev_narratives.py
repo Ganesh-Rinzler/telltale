@@ -38,7 +38,7 @@ from telltale.config import (
 from telltale.narrative import checker
 from telltale.narrative.candidates import CANDIDATES
 from telltale.narrative.inputs import ValidationSource
-from telltale.narrative.prompt import USER_PREFIX, prompt_sha256
+from telltale.narrative.prompt import PROMPT_VERSION, USER_PREFIX, prompt_sha256
 from telltale.narrative.selection import (
     development_entries,
     development_prompts,
@@ -51,19 +51,19 @@ LETTERS = {tag: letter for letter, tag in CANDIDATES.items()}
 def read_groups(
     path: Path, prompts: Collection[str]
 ) -> dict[str, list[tuple[str, str, str, checker.Verdict]]]:
-    """The development entries grouped by the hash of their system text, earliest prompt first.
+    """The development entries grouped by prompt version, earliest prompt first.
 
     `prompts` are the development points' prompts; other entries are the evaluation set and are
     never read. Each row is (model letter, kind, text, verdict).
     """
     groups: dict[str, list[tuple[str, str, str, checker.Verdict]]] = {}
-    for system_hash, entries in prompt_groups(development_entries(path, prompts)).items():
+    for version, entries in prompt_groups(development_entries(path, prompts)).items():
         for entry in entries:
             request, response = entry["request"], entry["response"]
             evidence = json.loads(request["prompt"][len(USER_PREFIX) :])
             verdict = checker.check(response["text"], evidence, response["finish_reason"])
             letter = LETTERS.get(request["model"], request["model"])
-            groups.setdefault(system_hash, []).append(
+            groups.setdefault(version, []).append(
                 (letter, evidence["kind"], response["text"], verdict)
             )
     return groups
@@ -82,8 +82,14 @@ def sentences_with(text: str) -> tuple[int, int]:
     return direction, statistic
 
 
-def report(rows: list[tuple[str, str, str, checker.Verdict]], cache_name: str) -> None:
-    """Print the counts of one group of narratives."""
+def report(
+    rows: list[tuple[str, str, str, checker.Verdict]], cache_name: str, by_model: bool = False
+) -> None:
+    """Print the counts of one group of narratives.
+
+    The per-model table is off by default: during round 2 it is shown only at the selection step
+    (TAT-93), so that no checker or prompt choice is made while looking at it.
+    """
     print(f"{len(rows)} narratives in {cache_name}")
     print(
         f"rejected {sum(not v.accepted for *_, v in rows)}, "
@@ -93,15 +99,22 @@ def report(rows: list[tuple[str, str, str, checker.Verdict]], cache_name: str) -
     print("narratives with each rule (one narrative can have several):")
     for rule in checker.RULE_IDS:
         print(f"  {rule:12} {totals[rule]}")
-    print("by model and kind (rejected / narratives, narratives with each rule):")
-    for letter in sorted({r[0] for r in rows}):
-        for kind in ("rul", "anomaly"):
-            sub = [v for m, k, _, v in rows if m == letter and k == kind]
-            if not sub:
-                continue
+    for kind in ("rul", "anomaly"):
+        sub = [v for _, k, _, v in rows if k == kind]
+        if sub:
             per_rule = Counter(rule for v in sub for rule in v.rule_ids)
             rejected = sum(not v.accepted for v in sub)
-            print(f"  {letter} {kind:8} {rejected:2}/{len(sub)}  {dict(per_rule)}")
+            print(f"{kind:8} {rejected:2}/{len(sub)} rejected  {dict(per_rule)}")
+    if by_model:
+        print("by model and kind (rejected / narratives, narratives with each rule):")
+        for letter in sorted({r[0] for r in rows}):
+            for kind in ("rul", "anomaly"):
+                sub = [v for m, k, _, v in rows if m == letter and k == kind]
+                if not sub:
+                    continue
+                per_rule = Counter(rule for v in sub for rule in v.rule_ids)
+                rejected = sum(not v.accepted for v in sub)
+                print(f"  {letter} {kind:8} {rejected:2}/{len(sub)}  {dict(per_rule)}")
     direction = sum(sentences_with(text)[0] for _, _, text, _ in rows)
     statistic = sum(sentences_with(text)[1] for _, _, text, _ in rows)
     not_direction = sum(v.unchecked_direction for *_, v in rows)
@@ -116,6 +129,7 @@ def main(argv: list[str] | None = None, prompts: Collection[str] | None = None) 
     """Print the counts; `prompts` (the development points' prompts) default to the real ones."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
+    parser.add_argument("--by-model", action="store_true", help="also print the per-model table")
     args = parser.parse_args(argv)
     if prompts is None:
         source = ValidationSource(MODELS_DIR, CONFIGS_DIR, SPLITS_DIR, CMAPSS_RAW_DIR, SKAB_RAW_DIR)
@@ -123,10 +137,11 @@ def main(argv: list[str] | None = None, prompts: Collection[str] | None = None) 
     groups = read_groups(args.cache, prompts)
     digest = hashlib.sha256(Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n"))
     print(f"checker.py sha256 {digest.hexdigest()}")
-    for number, (system_hash, rows) in enumerate(groups.items(), start=1):
-        current = " (the prompt in prompt.py now)" if system_hash == prompt_sha256() else ""
-        print(f"\n== prompt group {number}: system-text hash {system_hash[:12]}{current} ==")
-        report(rows, args.cache.name)
+    for number, (version, rows) in enumerate(groups.items(), start=1):
+        current = " (the prompt in prompt.py now)" if version == PROMPT_VERSION else ""
+        digest = prompt_sha256(version)[:12]
+        print(f"\n== prompt group {number}: {version}, prompt hash {digest}{current} ==")
+        report(rows, args.cache.name, args.by_model)
     return 0
 
 

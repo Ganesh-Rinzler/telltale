@@ -9,12 +9,12 @@ and the question goes back to Ganesh.
 The functions here read the cache and take the development points' prompts as an argument (the
 scripts build them from the validation data with points.py's rule); no Ollama. They choose on
 development narratives, never on evaluation-set ones. The prompt versions are the groups of
-cache entries that share one system text, ordered by the earliest time each was generated.
+cache entries that share one prompt version (v5, v6: a version has one system text per kind of
+evidence, see prompt.VERSION_TEXTS), ordered by the earliest time each was generated.
 """
 
 from __future__ import annotations
 
-import hashlib
 import json
 from collections.abc import Collection, Mapping, Sequence
 from dataclasses import dataclass
@@ -25,23 +25,25 @@ from telltale.narrative import checker
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS, THINK
 from telltale.narrative.narrative_config import NarrativeConfig
 from telltale.narrative.points import Point
-from telltale.narrative.prompt import PROMPT_VERSION, USER_PREFIX, build_prompt, prompt_sha256
+from telltale.narrative.prompt import (
+    PROMPT_VERSION,
+    USER_PREFIX,
+    build_prompt,
+    prompt_sha256,
+    version_of,
+)
 
 DEV_POINTS = 45  # 20 FD001 validation cuts and 25 SKAB alarms (telltale.narrative.points)
 SELECTED_ON = "development set"
-
-
-def system_text_hash(system: str) -> str:
-    """The hash of a stored system text, by the same formula as prompt.prompt_sha256."""
-    return hashlib.sha256(f"{system}\n---\n{USER_PREFIX}".encode()).hexdigest()
 
 
 @dataclass(frozen=True)
 class PairResult:
     """Checker passes of one model under one prompt (a group of cache entries)."""
 
-    group: int  # 1-based, in order of first appearance of the system text in the cache
-    system_hash: str
+    group: int  # 1-based, in order of the first time each prompt version was generated
+    version: str  # the prompt version (v5, v6)
+    system_hash: str  # prompt.prompt_sha256 of that version
     letter: str
     model: str
     n: int
@@ -88,15 +90,16 @@ def development_entries(path: Path, prompts: Collection[str]) -> list[dict[str, 
 
 
 def prompt_groups(entries: Sequence[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Entries grouped by the hash of their system text, earliest prompt first.
+    """Entries grouped by prompt version, earliest prompt first.
 
-    The order is by the earliest `created_utc` in each group (ties by first appearance), so it does
-    not depend on the order of the lines in the file; "the later prompt" in the selection rule is
-    the one first generated later.
+    The version of an entry is the one its system text belongs to (prompt.version_of; a text that
+    belongs to no known version raises ValueError). The order is by the earliest `created_utc` in
+    each group (ties by first appearance), so it does not depend on the order of the lines in the
+    file; "the later prompt" in the selection rule is the one first generated later.
     """
     groups: dict[str, list[dict[str, Any]]] = {}
     for entry in entries:
-        groups.setdefault(system_text_hash(entry["request"]["system"]), []).append(entry)
+        groups.setdefault(version_of(entry["request"]["system"]), []).append(entry)
     first = {h: min(e["response"]["created_utc"] for e in rows) for h, rows in groups.items()}
     order = sorted(groups, key=lambda h: first[h])  # stable: ties keep first appearance
     return {h: groups[h] for h in order}
@@ -113,12 +116,12 @@ def tally(path: Path, prompts: Collection[str]) -> list[PairResult]:
     groups = prompt_groups(development_entries(path, prompts))
     counts: dict[tuple[str, str], list[int]] = {}
     seen: dict[tuple[str, str], set[str]] = {}
-    for system_hash, entries in groups.items():
+    for version, entries in groups.items():
         for entry in entries:
             request, response = entry["request"], entry["response"]
             if request["model"] not in letters:
                 raise ValueError(f"Model {request['model']!r} is not one of the candidates.")
-            pair = (system_hash, request["model"])
+            pair = (version, request["model"])
             evidence = json.loads(request["prompt"][len(USER_PREFIX) :])
             verdict = checker.check(response["text"], evidence, response["finish_reason"])
             count = counts.setdefault(pair, [0, 0])
@@ -131,14 +134,15 @@ def tally(path: Path, prompts: Collection[str]) -> list[PairResult]:
             seen.setdefault(pair, set()).add(settings)
     numbers = {h: k for k, h in enumerate(groups, start=1)}
     results = []
-    for (system_hash, model), (n, passed) in counts.items():
-        if len(seen[(system_hash, model)]) != 1:
+    for (version, model), (n, passed) in counts.items():
+        if len(seen[(version, model)]) != 1:
             raise ValueError(f"Entries of {model} under one prompt disagree on digest or settings.")
-        digest, provider, options, think = json.loads(next(iter(seen[(system_hash, model)])))
+        digest, provider, options, think = json.loads(next(iter(seen[(version, model)])))
         results.append(
             PairResult(
-                group=numbers[system_hash],
-                system_hash=system_hash,
+                group=numbers[version],
+                version=version,
+                system_hash=prompt_sha256(version),
                 letter=letters[model],
                 model=model,
                 n=n,
@@ -185,10 +189,10 @@ def config_for(result: PairResult) -> NarrativeConfig:
     Raises ValueError if the chosen prompt is not the one in prompt.py now (it must be restored
     first), or if the entries were made with other generation options than the fixed ones.
     """
-    if result.system_hash != prompt_sha256():
+    if result.version != PROMPT_VERSION or result.system_hash != prompt_sha256():
         raise ValueError(
-            "The chosen prompt is not the one in prompt.py: restore its system text from the "
-            "cache first."
+            f"The chosen prompt ({result.version}) is not the one in prompt.py "
+            f"({PROMPT_VERSION}): set PROMPT_VERSION to it first."
         )
     if result.options != dict(GENERATION_OPTIONS) or result.think != THINK:
         raise ValueError("The entries were made with other options than candidates.py fixes.")
@@ -206,10 +210,11 @@ def config_for(result: PairResult) -> NarrativeConfig:
 
 def table(results: list[PairResult]) -> str:
     """Passes out of n for each prompt group and model, as plain text."""
-    lines = ["prompt group  model  passed / n   system-text hash"]
+    lines = ["prompt group  version  model  passed / n   prompt hash"]
     for r in results:
         lines.append(
-            f"{r.group:^12}  {r.letter:^5}  {r.passed:>6} / {r.n:<3}  {r.system_hash[:12]}"
+            f"{r.group:^12}  {r.version:^7}  {r.letter:^5}  {r.passed:>6} / {r.n:<3}  "
+            f"{r.system_hash[:12]}"
         )
     return "\n".join(lines)
 

@@ -15,8 +15,8 @@ from telltale.narrative import evaluation as ev
 from telltale.narrative.narrative_config import NarrativeConfig
 
 STATUS = (
-    "Numbers below are computed from `llm_cache/eval/narratives.jsonl`, the frozen checker and "
-    "Ganesh's label files. They count as reproduced only after Ganesh reruns "
+    "Numbers below are computed from `llm_cache/eval/narratives_round2.jsonl`, the frozen checker "
+    "and Ganesh's label file. They count as reproduced only after Ganesh reruns "
     "`scripts/eval_narratives.py` and gets the same numbers."
 )
 
@@ -72,70 +72,85 @@ def build_report(
     *,
     config: NarrativeConfig,
     checker_sha256: str,
+    points_sha256: str,
     items_by_model: Mapping[str, Sequence[ev.Item]],
     letters: Mapping[str, str],
     key: Mapping[str, Any],
-    original: Mapping[str, Mapping[str, str]],
-    corrected: Mapping[str, Mapping[str, str]],
-    corrections: Mapping[str, Mapping[str, str]],
-    rater2: Mapping[str, Mapping[str, str]],
-    rater2_info: Mapping[str, str],
+    labels: Mapping[str, Mapping[str, str]],
+    rater2: Mapping[str, Mapping[str, str]] | None,
+    rater2_info: Mapping[str, str] | None,
     template_passes: Sequence[bool],
     examples: Sequence[tuple[str, str, str]],
     template_examples: Sequence[tuple[str, str]],
+    tight_strata: Sequence[tuple[int, int, int]],
 ) -> str:
-    """The report text. `items_by_model` has the primary model first."""
+    """The round-2 report text. `items_by_model` has the primary model first.
+
+    tight_strata: (engine, stratum, allowed cycles) for the strata of the RUL draw with the fewest
+    allowed cycles, as computed by the points script's rule; the report states them.
+    """
     primary_tag = config.model
     primary = items_by_model[primary_tag]
     n_rul = sum(i.kind == "rul" for i in primary)
-    agree = ev.agreement(original, rater2)
-    to_rater2 = [sid for sid in corrections if corrected[sid]["label"] == rater2[sid]["label"]]
+    n_rej = sum(not e["accepted"] for e in key["items"])
+    n_acc = len(key["items"]) - n_rej
+    engines = len({i.cluster for i in primary if i.kind == "rul"})
+    files = len({i.cluster for i in primary if i.kind == "anomaly"})
     out: list[str] = [
-        "# Stage 4: narrative consistency, validation data",
+        "# Stage 4, round 2: narrative consistency, validation data",
         "",
         STATUS,
         "",
-        "Validation files only; no test file was read or scored. Hand labels are Ganesh's.",
+        "Validation files only; no test file was read or scored. Hand labels are Ganesh's. "
+        "Round 1's report (`reports/stage4_validation_narratives.md`) is unchanged; its code is "
+        "reproduced from the tag `stage4-narratives-r1`.",
         "",
         "## What was evaluated",
         "",
-        f"- Evaluation set: {n_rul} FD001 validation cuts (16 engines) and {len(primary) - n_rul} "
-        "SKAB validation alarms (6 files, 10 each), none of them in the 45 development points "
-        "on which the prompt and the model were chosen.",
+        f"- Evaluation set: {n_rul} FD001 validation cuts ({engines} engines) and "
+        f"{len(primary) - n_rul} SKAB validation alarms ({files} files), from "
+        f"`data/splits/narrative_round2_points.json` (sha256 `{points_sha256[:12]}...`). None is "
+        "one of the 45 development points or one of round 1's 140 evaluation points.",
+        f"- **The fresh RUL cuts are on the same {engines} engines as round 1's, so they are "
+        "correlated with round 1's.** Each is at least 7 cycles from every round-1 cut on its "
+        "engine (7, not the 10 first planned: at 10, one stratum of one engine had no allowed "
+        "cycle; decisions.md, 2026-12-31). The fresh alarms are in runs (stretches of consecutive "
+        "alarmed rows) with no round-1 evaluation alarm, one alarm per run, up to 10 per file.",
+        "- RUL strata with the fewest allowed cycles (engine, stratum, allowed cycles): "
+        + ", ".join(f"({u}, {j}, {n})" for u, j, n in tight_strata)
+        + ".",
         f"- Primary model: {primary_tag} (letter {letters[primary_tag]}), prompt {config.prompt_version} "
-        f"(system-text sha256 `{config.prompt_sha256[:12]}...`), weights digest "
+        f"(prompt sha256 `{config.prompt_sha256[:12]}...`), weights digest "
         f"`{config.digest[:12]}...`, temperature 0, seed 2026, one draw per point. Chosen on the "
-        "development set by the pass rate of the frozen checker (plan version 9).",
-        f"- Checker: `src/telltale/narrative/checker.py`, frozen, sha256 `{checker_sha256[:12]}...`.",
+        "development set by the pass rate of the frozen checker (the rule fixed before the run; "
+        "decisions.md). The choice of the checker's negated-cause exception (F2) was made on "
+        "rubric rule 4 after per-model counts had been seen; the primary model's lead on the "
+        "development set partly rests on it (decisions.md, TAT-92).",
+        f"- Checker: `src/telltale/narrative/checker.py`, round-2 version, frozen, sha256 "
+        f"`{checker_sha256[:12]}...`.",
         "- The blind sample, the H4.2 metrics and the exit use the primary model only. The other two "
         "models are context and were never used for a choice.",
         "",
         "## How the labels were produced",
         "",
-        "- Ganesh labelled 40 narratives of the primary model (20 drawn uniformly from the "
-        f"{ev.violation_rate(primary).k} rejected, 20 from the accepted, seed {ev.SEED}), blind: his "
+        f"- Ganesh labelled {len(key['items'])} narratives of the primary model ({n_rej} drawn "
+        f"uniformly from the {ev.violation_rate(primary).k} rejected (all of them if there are "
+        f"fewer than {ev.SAMPLE_PER_ARM}), {n_acc} from the accepted, seed {ev.SEED}), blind: his "
         "file showed an id, the evidence and the narrative, with no checker verdict, rule id, "
         "template or source. Labels: `consistent`, `inconsistent`, `unsure` (note required), by the "
-        "final rubric (plan version 12). These are the **original labels** (commit `fcc1a55`).",
-        "- A second rater labelled the same 40 after `fcc1a55`. As recorded in its file, the rater "
-        f'is "{rater2_info.get("rater", "not recorded")}" and the conditions were: '
-        f"{rater2_info.get('conditions', 'not recorded')} It is **not** independent of the original "
-        "labels.",
-        f"- After reviewing the disagreements Ganesh corrected {len(corrections)} labels as slips "
-        "(table below). The original file is unchanged. **Primary results use the corrected "
-        "labels; the original labels are reported as secondary.** This choice was fixed before any "
-        "metric was computed from either set.",
-        f"- All {len(corrections)} corrections adopt the second rater's label ({len(to_rater2)} of "
-        f"{len(corrections)}), so the corrected labels agree with it by construction; that is not a "
-        "measure of reliability. Agreement is reported on the original labels only.",
-        "",
-        "| Id | Original -> corrected | Reason |",
-        "| --- | --- | --- |",
+        "round-1 rubric, unchanged (rubric version 3 with its final clauses). **The labels are "
+        "final when committed: there was no correction round**, and no second rater's view was "
+        "used to change a label.",
     ]
-    for sid, c in sorted(corrections.items()):
+    if rater2 is not None and rater2_info is not None:
         out.append(
-            f"| {sid} | {original[sid]['label']} -> {corrected[sid]['label']} | {c['reason']} |"
+            f"- A second rater labelled the same {len(key['items'])}. As recorded in its file, the rater is "
+            f'"{rater2_info.get("rater", "not recorded")}" and the conditions were: '
+            f"{rater2_info.get('conditions', 'not recorded').rstrip('. ')}. Agreement is reported below; "
+            "disagreements are reported only."
         )
+    else:
+        out.append("- No second rater was used.")
     out += [
         "",
         "## Raw consistency of the primary model (no labels needed)",
@@ -159,29 +174,33 @@ def build_report(
         "",
         "## Hand labels of the primary model",
         "",
-        *label_section("Primary: corrected labels", primary, key, corrected, template_passes),
-        *label_section(
-            "Secondary: original labels (`fcc1a55`)", primary, key, original, template_passes
-        ),
-        "With 20 narratives per arm the intervals are wide. Zero misses among 20 accepted "
-        "narratives would bound the false-accept rate only to about 14% (exact one-sided) or 16.1% "
-        "(two-sided Wilson).",
+        *label_section("Ganesh's labels", primary, key, labels, template_passes),
+        f"With {n_rej} rejected and {n_acc} accepted narratives labelled, the intervals are wide. "
+        "Zero misses among 20 accepted narratives would bound the false-accept rate only to about "
+        "14% (exact one-sided) or 16.1% (two-sided Wilson).",
         "",
-        "### `unsure` labels (corrected set), verbatim",
+        "H4.2's verdict is decided by its first condition, the raw violation rate against 5%, "
+        "before any label is used; the catch rate above is reported but did not enter the verdict.",
+        "",
+        "### `unsure` labels, verbatim",
         "",
     ]
-    unsure = [(sid, c["note"]) for sid, c in corrected.items() if c["label"] == "unsure"]
+    unsure = [(sid, c["note"]) for sid, c in labels.items() if c["label"] == "unsure"]
     out += [f"- {sid}: {note}" for sid, note in sorted(unsure)] or ["- none"]
+    if rater2 is not None:
+        agree = ev.agreement(labels, rater2)
+        out += [
+            "",
+            "## Second rater",
+            "",
+            f"Exact-label agreement with Ganesh's labels {agree.agree}/{agree.n}, Cohen's kappa "
+            f"{agree.kappa:.2f}. Disagreements are reported only; no label was changed.",
+            "",
+            "| Id | Ganesh | Second rater |",
+            "| --- | --- | --- |",
+            *[f"| {i} | {x} | {y} |" for i, x, y in agree.disagreements],
+        ]
     out += [
-        "",
-        "## Second rater (original labels)",
-        "",
-        f"Exact-label agreement {agree.agree}/{agree.n}, Cohen's kappa {agree.kappa:.2f}. "
-        "The second rater saw the original labels, so this overstates independent agreement.",
-        "",
-        "| Id | Original | Second rater |",
-        "| --- | --- | --- |",
-        *[f"| {i} | {x} | {y} |" for i, x, y in agree.disagreements],
         "",
         "## Other models (context only)",
         "",
@@ -218,16 +237,20 @@ def build_report(
     out += [
         "## Limitations",
         "",
-        "- 40 labelled narratives, 20 per arm: intervals are wide, and the false-accept and catch "
-        "rates are estimates from a sample of the primary model's 140 narratives.",
-        "- One labeller (Ganesh); labels corrected once after a second rater's disagreements; the "
-        "second rater was not blind to the original labels.",
+        f"- {len(key['items'])} labelled narratives ({n_rej} rejected, {n_acc} accepted): intervals "
+        "are wide, and the false-accept and catch rates are estimates from a sample of the "
+        "primary model's 140 narratives.",
+        "- One labeller (Ganesh); labels final when committed.",
+        "- The fresh RUL cuts are on round 1's engines; the fresh alarms are in other runs of "
+        "round 1's files. Round 2 is a re-test on partly the same units, not on new ones.",
+        "- The checker, the evidence and the prompt were revised after round 1's labelled "
+        "narratives were seen; those narratives motivated the changes and are not a test of them. "
+        "The checker was developed and its negated-cause exception widened on the development "
+        "set only.",
         "- This report does not analyse why the checker missed or wrongly rejected narratives; the "
         "labelled notes are in `data/labels/`.",
-        "- Development points chose the model and the prompt; evaluation points were generated only "
-        "after both were frozen. Points of one engine or file are correlated.",
         "- Nothing here changes the checker. A rule change after this report is a recorded change "
-        "that needs a new sample.",
+        "that needs a new sample. This is the last round (plan, decision 6).",
         "- No test data was used.",
     ]
     return "\n".join(out)

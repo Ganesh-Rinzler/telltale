@@ -148,7 +148,10 @@ def test_a_file_of_real_entries_has_no_problems_and_a_cut_off_last_line_is_ignor
 
 
 def test_the_committed_cache_holds_only_what_it_may_hold():
+    # Round 2's cache (fills during TAT-91 to TAT-94). Round 1's cache is a committed record with
+    # the old anomaly evidence shape (sensor importances); its contents check runs at the tag
+    # stage4-narratives-r1 and is retired here.
     path = Path(LLM_CACHE_EVAL_DIR) / NARRATIVE_CACHE_FILE
     if not path.exists():
-        pytest.skip("no committed narrative cache yet")
+        pytest.skip("no committed round-2 narrative cache yet")
     assert problems_in_file(path) == {}

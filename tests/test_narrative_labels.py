@@ -69,9 +69,10 @@ def test_the_label_reader_never_writes(tmp_path):
     assert path.read_bytes() == before
 
 
-def test_no_code_in_src_or_scripts_writes_the_labels_file():
-    for folder in ("src", "scripts"):
-        for source in (PROJECT_ROOT / folder).rglob("*.py"):
-            text = source.read_text(encoding="utf-8")
-            if "narratives_validation.json" in text:
-                assert "write" not in text.split("narratives_validation.json")[1][:200]
+def test_no_code_in_src_or_scripts_writes_the_labels_files():
+    for name in ("narratives_validation.json", "narratives_round2_validation.json"):
+        for folder in ("src", "scripts"):
+            for source in (PROJECT_ROOT / folder).rglob("*.py"):
+                text = source.read_text(encoding="utf-8")
+                if name in text:
+                    assert "write" not in text.split(name)[1][:200]

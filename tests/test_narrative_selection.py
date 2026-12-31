@@ -19,9 +19,10 @@ LETTERS = tuple(CANDIDATES)
 BAD = "You should inspect the engine."
 
 
-def result(group, letter, passed, n=45, system_hash=None):
+def result(group, letter, passed, n=45, system_hash=None, version=None):
     return sel.PairResult(
         group=group,
+        version=version or f"v{group}",
         system_hash=system_hash or f"h{group}",
         letter=letter,
         model=CANDIDATES[letter],
@@ -86,11 +87,12 @@ def test_the_pass_rate_is_passes_over_narratives():
 
 
 def build_cache(narrative_world, tmp_path, plan):
-    """plan: list of (system text, model letter, good entries, all entries[, "eval"]).
+    """plan: list of (prompt version, model letter, good entries, all entries[, "eval"]).
 
     Entries are for the development point (the RUL evidence) unless the plan row ends in "eval",
-    which gives them another point's evidence (an evaluation point). Each system text gets its own
-    generation time, earlier for the system text that appears first in the plan.
+    which gives them another point's evidence (an evaluation point). Each prompt version gets its
+    own generation time, earlier for the version that appears first in the plan. The system text
+    is the version's text for the kind of the entry's evidence.
     """
     cache = ResponseCache(tmp_path / "seed.jsonl")
     texts = {CANDIDATES["A"]: template(narrative_world.rul_evidence)}
@@ -122,7 +124,7 @@ def build_cache(narrative_world, tmp_path, plan):
             entry["response"]["created_utc"] = times[system]
             if flag:
                 entry["request"]["prompt"] = pr.build_prompt(narrative_world.anomaly_evidence)
-            entry["request"]["system"] = system
+            entry["request"]["system"] = pr.system_for("anomaly" if flag else "rul", system)
             entry["request"]["model"] = CANDIDATES[letter]
             entry["response"]["model"] = CANDIDATES[letter]
             entry["response"]["text"] = base["response"]["text"] if i < good else BAD
@@ -137,7 +139,7 @@ def dev_prompts(narrative_world):
 
 
 def test_tally_counts_passes_per_prompt_and_model(narrative_world, tmp_path):
-    plan = [("old text", "A", 2, 4), ("old text", "B", 4, 4), (pr.SYSTEM, "A", 3, 4)]
+    plan = [("v5", "A", 2, 4), ("v5", "B", 4, 4), (pr.PROMPT_VERSION, "A", 3, 4)]
     results = sel.tally(build_cache(narrative_world, tmp_path, plan), dev_prompts(narrative_world))
     assert [(r.group, r.letter, r.passed, r.n) for r in results] == [
         (1, "A", 2, 4),
@@ -145,16 +147,35 @@ def test_tally_counts_passes_per_prompt_and_model(narrative_world, tmp_path):
         (2, "A", 3, 4),
     ]
     assert results[2].system_hash == pr.prompt_sha256()
-    assert results[0].system_hash == sel.system_text_hash("old text")
+    assert results[0].system_hash == pr.prompt_sha256("v5")
+    assert (results[0].version, results[2].version) == ("v5", "v6")
     assert results[0].digest == "ab" * 32 and results[0].provider == "ollama"
 
 
-def test_the_system_hash_formula_is_the_prompts(monkeypatch):
-    assert sel.system_text_hash(pr.SYSTEM) == pr.prompt_sha256()
+def test_every_system_text_belongs_to_exactly_one_version():
+    seen = {}
+    for version, texts in pr.VERSION_TEXTS.items():
+        assert set(texts) == set(pr.KINDS)
+        for text in texts.values():
+            assert pr.version_of(text) == version
+            seen.setdefault(text, set()).add(version)
+    assert all(len(v) == 1 for v in seen.values())
+    assert pr.prompt_sha256("v5") != pr.prompt_sha256("v6")
+    with pytest.raises(ValueError, match="no known prompt version"):
+        pr.version_of("some other text")
+
+
+def test_a_cache_entry_with_an_unknown_system_text_is_refused(narrative_world, tmp_path):
+    path = build_cache(narrative_world, tmp_path, [(pr.PROMPT_VERSION, "A", 1, 1)])
+    entry = json.loads(path.read_text(encoding="utf-8"))
+    entry["request"]["system"] = "An older system text."
+    path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="no known prompt version"):
+        sel.tally(path, dev_prompts(narrative_world))
 
 
 def test_a_model_that_is_not_a_candidate_is_refused(narrative_world, tmp_path):
-    path = build_cache(narrative_world, tmp_path, [(pr.SYSTEM, "A", 1, 1)])
+    path = build_cache(narrative_world, tmp_path, [(pr.PROMPT_VERSION, "A", 1, 1)])
     entry = json.loads(path.read_text(encoding="utf-8"))
     entry["request"]["model"] = "other:1b"
     path.write_text(json.dumps(entry) + "\n", encoding="utf-8")
@@ -163,7 +184,7 @@ def test_a_model_that_is_not_a_candidate_is_refused(narrative_world, tmp_path):
 
 
 def test_entries_of_one_pair_with_two_digests_are_refused(narrative_world, tmp_path):
-    path = build_cache(narrative_world, tmp_path, [(pr.SYSTEM, "A", 2, 2)])
+    path = build_cache(narrative_world, tmp_path, [(pr.PROMPT_VERSION, "A", 2, 2)])
     lines = path.read_text(encoding="utf-8").splitlines()
     second = json.loads(lines[1])
     second["response"]["digest"] = "cd" * 32
@@ -176,7 +197,7 @@ def test_entries_of_one_pair_with_two_digests_are_refused(narrative_world, tmp_p
 
 
 def test_config_for_a_pair_under_the_current_prompt(narrative_world, tmp_path):
-    current = result(1, "B", 40, system_hash=pr.prompt_sha256())
+    current = result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
     config = sel.config_for(current)
     assert config.model == CANDIDATES["B"]
     assert config.digest == "ab" * 32
@@ -187,12 +208,12 @@ def test_config_for_a_pair_under_the_current_prompt(narrative_world, tmp_path):
 
 
 def test_config_for_refuses_a_prompt_that_is_not_the_current_one():
-    with pytest.raises(ValueError, match="restore"):
+    with pytest.raises(ValueError, match="not the one in prompt.py"):
         sel.config_for(result(1, "B", 40, system_hash="not the current prompt"))
 
 
 def test_config_for_refuses_other_generation_options():
-    other = result(1, "B", 40, system_hash=pr.prompt_sha256())
+    other = result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
     other = sel.PairResult(**{**other.__dict__, "options": {"temperature": 0.7}})
     with pytest.raises(ValueError, match="options"):
         sel.config_for(other)
@@ -215,7 +236,7 @@ def test_the_script_refuses_a_cache_that_is_not_45_narratives_per_pair(
     narrative_world, tmp_path, capsys
 ):
     cache = build_cache(
-        narrative_world, tmp_path, [(pr.SYSTEM, letter, 1, 1) for letter in LETTERS]
+        narrative_world, tmp_path, [(pr.PROMPT_VERSION, letter, 1, 1) for letter in LETTERS]
     )
     config = tmp_path / "narrative.json"
     code = load_script().main(
@@ -226,7 +247,11 @@ def test_the_script_refuses_a_cache_that_is_not_45_narratives_per_pair(
 
 
 def test_the_script_writes_settings_only_and_never_overwrites(narrative_world, tmp_path, capsys):
-    plan = [(pr.SYSTEM, "A", 45, 45), (pr.SYSTEM, "B", 10, 45), (pr.SYSTEM, "C", 10, 45)]
+    plan = [
+        (pr.PROMPT_VERSION, "A", 45, 45),
+        (pr.PROMPT_VERSION, "B", 10, 45),
+        (pr.PROMPT_VERSION, "C", 10, 45),
+    ]
     cache = build_cache(narrative_world, tmp_path, plan)
     config = tmp_path / "narrative.json"
     script = load_script()
@@ -235,7 +260,9 @@ def test_the_script_writes_settings_only_and_never_overwrites(narrative_world, t
     assert not config.exists()
     assert script.main(["--cache", str(cache), "--config", str(config)], prompts) == 0
     out = capsys.readouterr().out
-    assert "chosen: prompt group 1 (v4), model A" in out and "45 of 45 passed" in out
+    assert (
+        f"chosen: prompt group 1 ({pr.PROMPT_VERSION}), model A" in out and "45 of 45 passed" in out
+    )
     assert read_narrative_config(config).model == CANDIDATES["A"]
     before = config.read_text(encoding="utf-8")
     assert script.main(["--cache", str(cache), "--config", str(config)], prompts) == 1
@@ -264,33 +291,33 @@ def real_development_prompts():
     return sel.development_prompts(source)
 
 
-@pytest.mark.skipif(not CACHE.exists(), reason="no committed narrative cache")
+@pytest.mark.skipif(not CACHE.exists(), reason="no committed round-2 narrative cache")
 def test_the_committed_cache_gives_the_reproduced_table_and_the_chosen_pair():
+    # Round 1's table (v2 to v4) is reproduced at the tag stage4-narratives-r1.
     results = sel.tally(CACHE, real_development_prompts())
-    table = {(r.group, r.letter): r.passed for r in results}
-    # Reproduced by Ganesh on 2026-12-29 (decisions.md): passes out of 45 for v2, v3, v4
+    table = {(r.version, r.letter): r.passed for r in results}
+    # Reproduced by Ganesh on 2026-12-31 (decisions.md): passes out of 45 for v5 and v6
     assert table == {
-        (1, "A"): 19,
-        (1, "B"): 39,
-        (1, "C"): 21,
-        (2, "A"): 9,
-        (2, "B"): 27,
-        (2, "C"): 21,
-        (3, "A"): 26,
-        (3, "B"): 40,
-        (3, "C"): 34,
+        ("v5", "A"): 39,
+        ("v5", "B"): 38,
+        ("v5", "C"): 24,
+        ("v6", "A"): 44,
+        ("v6", "B"): 42,
+        ("v6", "C"): 23,
     }
     assert {r.n for r in results} == {45}
     chosen = sel.choose(results)
-    assert (chosen.group, chosen.letter) == (3, "B")
+    assert (chosen.version, chosen.letter) == ("v6", "A")
     config = sel.config_for(chosen)
-    assert config.model == "gemma3:4b-it-q4_K_M" and config.prompt_version == "v4"
+    assert config.model == "qwen3:4b-instruct-2507-q4_K_M" and config.prompt_version == "v6"
 
 
 def test_a_written_config_reads_back_and_holds_no_metric(tmp_path):
     from telltale.narrative.narrative_config import write_narrative_config
 
-    config = sel.config_for(result(1, "B", 40, system_hash=pr.prompt_sha256()))
+    config = sel.config_for(
+        result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
+    )
     path = Path(tmp_path) / "narrative.json"
     write_narrative_config(config, path)
     assert read_narrative_config(path) == config
@@ -320,7 +347,9 @@ def load_eval_script():
 
 
 def test_generation_order_puts_the_chosen_model_first():
-    config = sel.config_for(result(1, "B", 40, system_hash=pr.prompt_sha256()))
+    config = sel.config_for(
+        result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
+    )
     assert sel.generation_order(config) == [CANDIDATES["B"], CANDIDATES["A"], CANDIDATES["C"]]
 
 
@@ -333,7 +362,9 @@ def test_narrate_eval_refuses_without_a_config_or_with_another_prompt(tmp_path, 
     script = load_eval_script()
     assert script.main(["--config", str(tmp_path / "missing.json")]) == 1
     assert "does not exist" in capsys.readouterr().out
-    other = sel.config_for(result(1, "B", 40, system_hash=pr.prompt_sha256()))
+    other = sel.config_for(
+        result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
+    )
     other = type(other)(**{**other.__dict__, "prompt_sha256": "0" * 64})
     from telltale.narrative.narrative_config import write_narrative_config
 
@@ -343,8 +374,30 @@ def test_narrate_eval_refuses_without_a_config_or_with_another_prompt(tmp_path, 
     assert "not the one" in capsys.readouterr().out
 
 
+def test_narrate_eval_refuses_a_missing_or_altered_points_file(tmp_path, capsys):
+    import json
+
+    script = load_eval_script()
+    good = sel.config_for(
+        result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
+    )
+    from telltale.narrative.narrative_config import write_narrative_config
+
+    config = tmp_path / "narrative_round2.json"
+    write_narrative_config(good, config)
+    hashes = tmp_path / "manifest_hashes.json"
+    hashes.write_text(json.dumps({"narrative_round2_points.json": "0" * 64}), encoding="utf-8")
+    args = ["--config", str(config), "--hashes", str(hashes)]
+    assert script.main([*args, "--points", str(tmp_path / "missing.json")]) == 1
+    assert "does not exist" in capsys.readouterr().out
+    altered = tmp_path / "narrative_round2_points.json"
+    altered.write_text("{}", encoding="utf-8")
+    assert script.main([*args, "--points", str(altered)]) == 1
+    assert "PROBLEM: cannot read" in capsys.readouterr().out
+
+
 def test_entries_of_other_points_are_ignored(narrative_world, tmp_path):
-    plan = [(pr.SYSTEM, "A", 40, 45), (pr.SYSTEM, "A", 0, 10, "eval")]
+    plan = [(pr.PROMPT_VERSION, "A", 40, 45), (pr.PROMPT_VERSION, "A", 0, 10, "eval")]
     path = build_cache(narrative_world, tmp_path, plan)
     assert len(sel.development_entries(path, dev_prompts(narrative_world))) == 45
     results = sel.tally(path, dev_prompts(narrative_world))
@@ -355,12 +408,12 @@ def test_reordering_the_cache_file_gives_the_same_counts_and_groups(narrative_wo
     import random
 
     plan = [
-        ("old text", "A", 3, 5),
-        ("old text", "B", 5, 5),
-        (pr.SYSTEM, "A", 4, 5),
-        (pr.SYSTEM, "B", 2, 5),
-        (pr.SYSTEM, "A", 0, 7, "eval"),
-        ("old text", "C", 0, 4, "eval"),
+        ("v5", "A", 3, 5),
+        ("v5", "B", 5, 5),
+        (pr.PROMPT_VERSION, "A", 4, 5),
+        (pr.PROMPT_VERSION, "B", 2, 5),
+        (pr.PROMPT_VERSION, "A", 0, 7, "eval"),
+        ("v5", "C", 0, 4, "eval"),
     ]
     path = build_cache(narrative_world, tmp_path, plan)
     prompts = dev_prompts(narrative_world)
@@ -376,7 +429,7 @@ def test_reordering_the_cache_file_gives_the_same_counts_and_groups(narrative_wo
         (2, "A", 4, 5),
         (2, "B", 2, 5),
     ]
-    assert before[0].system_hash == sel.system_text_hash("old text")
+    assert before[0].system_hash == pr.prompt_sha256("v5")
 
 
 def test_development_prompts_are_the_development_points_and_refuse_a_shared_prompt(narrative_world):

@@ -130,14 +130,14 @@ def test_the_anomaly_template_lists_the_deviations_or_just_the_counts(narrative_
     e = copy.deepcopy(narrative_world.anomaly_evidence)
     e["deviation"] = {
         "outside": [
-            {"sensor": "current", "range_widths": 2.5},
+            {"sensor": "motor_current", "range_widths": 2.5},
             {"sensor": "accelerometer1_rms", "range_widths": -0.4},
         ],
         "n_inside": 6,
         "n_sensors": 8,
     }
     text = tp.anomaly_template(e)
-    assert "the current sensor is 2.50 range widths above its range" in text
+    assert "the motor_current sensor is 2.50 range widths above its range" in text
     assert "the accelerometer1_rms sensor is 0.40 range widths below its range" in text
     assert "6 of 8 sensors are inside theirs" in text
     e["deviation"] = {"outside": [], "n_inside": 8, "n_sensors": 8}

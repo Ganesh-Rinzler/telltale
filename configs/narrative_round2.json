@@ -1,0 +1,16 @@
+{
+  "provider": "ollama",
+  "model": "qwen3:4b-instruct-2507-q4_K_M",
+  "digest": "0edcdef34593eac1aa2be9c7d06c432dcf81945adca5eca2f27662c18f168ba0",
+  "options": {
+    "num_ctx": 4096,
+    "num_predict": 220,
+    "seed": 2026,
+    "temperature": 0,
+    "top_k": 1
+  },
+  "think": null,
+  "prompt_version": "v6",
+  "prompt_sha256": "90c6dc496985def8a2fa08bcf49b1f52b51f76e140356450de64b6313256972f",
+  "selected_on": "development set"
+}

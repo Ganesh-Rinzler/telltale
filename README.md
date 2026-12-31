@@ -99,9 +99,11 @@ uv run uvicorn telltale_api.main:app --app-dir services/api
 
 The database schema is managed by Alembic migrations in `services/api/migrations`; the API applies them itself at startup (and refuses a database it cannot trust), and `uv run alembic -c services/api/alembic.ini upgrade head` does the same by hand with `TELLTALE_DATABASE_URL` set. A development database made by the Stage 3 code (before migrations) is refused with instructions: mark it once with `uv run alembic -c services/api/alembic.ini stamp 0001`, or drop its tables.
 
-`sqlite://` is an in-memory database for trying it out (it is lost on exit). For PostgreSQL, use a `postgresql+psycopg://` URL as in [.env.example](.env.example), with your own password set in your shell; nothing reads `.env` for you. Endpoints: `GET /health`, `POST /rul/predict`, `POST /anomaly/score`, `GET /predictions/{id}`, `GET /anomaly/runs/{id}`, `POST /predictions/{id}/explain`, `POST /anomaly/runs/{id}/explain`; the interactive description is at `/docs`.
+`sqlite://` is an in-memory database for trying it out (it is lost on exit). For PostgreSQL, use a `postgresql+psycopg://` URL as in [.env.example](.env.example), with your own password set in your shell; nothing reads `.env` for you. Endpoints: `GET /health`, `POST /rul/predict`, `POST /anomaly/score`, `GET /predictions/{id}`, `GET /anomaly/runs/{id}`, `POST /predictions/{id}/explain`, `POST /anomaly/runs/{id}/explain`, `POST /predictions/{id}/narrative`, `POST /anomaly/runs/{id}/narrative`; the interactive description is at `/docs`.
 
 **Explanations.** The two explain endpoints return TreeSHAP contributions (`tree_path_dependent`) for a stored prediction or for chosen rows of a stored run, plus the sensor-deviation view for the anomaly rows. They are computed on request and not stored, and the service keeps no histories, so the caller sends the same history or recording again: its SHA-256 must equal the recorded one (otherwise 409, with the first 12 characters of both hashes), and the record must come from the model version being served (otherwise 409). `row_indexes` (1 to 20 distinct positions in the rows sent, each a scored row, so not among the first 100) is required for runs. Every response says what the contributions do and do not show, and points to `reports/stage4_validation_faithfulness.md` for how far they were checked; read that report, not this paragraph, for the numbers. RUL contributions explain the point model only, not the interval. The normal ranges behind the deviation view are built from the SKAB training files by `build_models.py` and stored as `models/deviation_ranges.json` (listed in the manifest), so rerun `build_models.py` after updating.
+
+**Narratives.** The two narrative endpoints take the same history or recording as explain, with the same checks and error order (422, 404, 409), and return a short text built from the same evidence, plus that evidence. The text is a template with fixed wording and `source` is always `"template"`: no language model is used and the service makes no network call for it. An LLM narrator was evaluated twice on validation data and did not pass; the response points to both reports (`reports/stage4_validation_narratives.md`, `reports/stage4_validation_narratives_round2.md`). Nothing is stored. A narrative names the top three drivers only, so there is no `top_n`; for the full table use explain. A request whose evidence cannot be built (a top feature with a contribution of exactly zero) gets 422 from the narrative endpoint while explain still answers it.
 
 ### Docker Compose
 
@@ -145,6 +147,23 @@ The datasets are not included in this repository. They are downloaded by the scr
 ## Project status
 
 Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is merged into `dev` with its exit criterion passed on a band's upper edge (see above); it is not yet released or tagged.
+
+Stage 4 narrative evaluation ran in two rounds, and neither passed the narrative half of the exit: the checker accepted narratives that hand labels marked inconsistent. The API therefore shows the template narrative, built from the evidence, and never calls an LLM at runtime. The LLM narrator, its cache and both evaluation reports are kept as the evaluated attempt: `reports/stage4_validation_narratives.md` (round 1) and `reports/stage4_validation_narratives_round2.md` (round 2). Round 2 is reproduced with `uv run python scripts/eval_narratives.py --show-labels --rater2 data/labels/narratives_round2_rater2.json`. No narrative metric is quoted here; the reports give them with their intervals.
+
+## Reproducing the round-1 narrative evaluation
+
+Stage 4's first narrative evaluation (round 1) is tagged `stage4-narratives-r1`. Round 2's code is at the head of the branch, so reproduce round 1 from the tag in a separate worktree. `models/` and `data/raw/` are not committed, so point the worktree at the main folder's copies:
+
+```bash
+git worktree add ../telltale-r1 stage4-narratives-r1
+cd ../telltale-r1
+uv sync
+export TELLTALE_MODELS_DIR=<main folder>/models TELLTALE_RAW_DATA_DIR=<main folder>/data/raw
+uv run python scripts/check_dev_narratives.py
+uv run python scripts/eval_narratives.py --print-report
+```
+
+The round-1 report is `reports/stage4_validation_narratives.md`.
 
 ## License
 
