@@ -85,6 +85,12 @@ class ValidationSource:
         scores = {f: self.anomaly.score(r).scores for f, r in self._recordings.items()}
         self.rows_not_scored = self.anomaly.window_rows
         self.n_alarms = {f: int((s >= self.anomaly.threshold).sum()) for f, s in scores.items()}
+        # Every alarm position (within the scored rows) of each validation file, for round 2.
+        self.alarm_positions = {
+            f: np.flatnonzero(np.asarray(s) >= self.anomaly.threshold).tolist()
+            for f, s in scores.items()
+        }
+        self.lifetimes = lifetimes
         self.selection: dict[str, np.ndarray] = select_alarm_points(scores, self.anomaly.threshold)
 
     def points(self) -> tuple[list[Point], list[Point]]:
