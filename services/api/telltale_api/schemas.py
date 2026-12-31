@@ -266,3 +266,53 @@ class AnomalyExplainResponse(BaseModel):
     rows: list[AnomalyRowExplanationOut]
     deviation_convention: str
     notes: list[str]
+
+
+# --- narratives ---
+
+
+class RulNarrativeRequest(RulRequest):
+    """The history of a stored prediction, sent again. A narrative always names the top 3."""
+
+
+class AnomalyNarrativeRequest(AnomalyRequest):
+    """The recording of a stored run, sent again, and which scored rows to narrate."""
+
+    row_indexes: Annotated[list[StrictInt], Field(min_length=1, max_length=MAX_EXPLAIN_ROWS)]
+
+    @model_validator(mode="after")
+    def _distinct_indexes(self) -> AnomalyNarrativeRequest:
+        if len(set(self.row_indexes)) != len(self.row_indexes):
+            raise ValueError("row_indexes must be distinct")
+        if min(self.row_indexes) < 0:
+            raise ValueError("row_indexes are 0-based positions in the rows sent")
+        return self
+
+
+class NarrativeProvenance(BaseModel):
+    """Where the wording came from and where its evaluation is."""
+
+    source: str = Field(description='Always "template": fixed wording, no language model.')
+    evaluation_reports: list[str] = Field(
+        description="Repository paths of the two evaluation reports of the LLM narrator."
+    )
+    note: str
+
+
+class RulNarrativeResponse(NarrativeProvenance):
+    prediction_id: uuid.UUID
+    model_version: str
+    narrative: str
+    evidence: dict[str, Any] = Field(description="The numbers and names the narrative uses.")
+
+
+class AnomalyRowNarrative(BaseModel):
+    row_index: int
+    narrative: str
+    evidence: dict[str, Any]
+
+
+class AnomalyNarrativeResponse(NarrativeProvenance):
+    run_id: uuid.UUID
+    model_version: str
+    rows: list[AnomalyRowNarrative]
