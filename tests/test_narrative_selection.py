@@ -291,30 +291,25 @@ def real_development_prompts():
     return sel.development_prompts(source)
 
 
-@pytest.mark.skip(
-    reason="round 1's table (v2 to v4); reproduce it at the tag stage4-narratives-r1. A round-2 "
-    "version replaces this test in TAT-93"
-)
+@pytest.mark.skipif(not CACHE.exists(), reason="no committed round-2 narrative cache")
 def test_the_committed_cache_gives_the_reproduced_table_and_the_chosen_pair():
+    # Round 1's table (v2 to v4) is reproduced at the tag stage4-narratives-r1.
     results = sel.tally(CACHE, real_development_prompts())
-    table = {(r.group, r.letter): r.passed for r in results}
-    # Reproduced by Ganesh on 2026-12-29 (decisions.md): passes out of 45 for v2, v3, v4
+    table = {(r.version, r.letter): r.passed for r in results}
+    # Reproduced by Ganesh on 2026-12-31 (decisions.md): passes out of 45 for v5 and v6
     assert table == {
-        (1, "A"): 19,
-        (1, "B"): 39,
-        (1, "C"): 21,
-        (2, "A"): 9,
-        (2, "B"): 27,
-        (2, "C"): 21,
-        (3, "A"): 26,
-        (3, "B"): 40,
-        (3, "C"): 34,
+        ("v5", "A"): 39,
+        ("v5", "B"): 38,
+        ("v5", "C"): 24,
+        ("v6", "A"): 44,
+        ("v6", "B"): 42,
+        ("v6", "C"): 23,
     }
     assert {r.n for r in results} == {45}
     chosen = sel.choose(results)
-    assert (chosen.group, chosen.letter) == (3, "B")
+    assert (chosen.version, chosen.letter) == ("v6", "A")
     config = sel.config_for(chosen)
-    assert config.model == "gemma3:4b-it-q4_K_M" and config.prompt_version == "v4"
+    assert config.model == "qwen3:4b-instruct-2507-q4_K_M" and config.prompt_version == "v6"
 
 
 def test_a_written_config_reads_back_and_holds_no_metric(tmp_path):
