@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 from test_narrative_checker_frozen import FROZEN_SHA256
 
+from telltale.narrative import prompt as pr
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS
 from telltale.narrative.llm import CachedClient, LlmResponse, ResponseCache
 from telltale.narrative.prompt import build_prompt, build_request
@@ -63,8 +64,12 @@ def test_counts_by_rule_model_and_kind(cache_path, dev_prompts, capsys):
     assert "2 narratives" in out
     assert "rejected 1, accepted 1" in out
     assert "unsupported" in out
-    assert "  A rul" in out and "  B rul" in out
     assert "checker.py sha256 " in out
+    assert "rul " in out and "by model and kind" not in out  # no per-model table by default
+    assert "  A rul" not in out and "  B rul" not in out
+    assert load_script().main(["--cache", str(cache_path), "--by-model"], dev_prompts) == 0
+    out = capsys.readouterr().out
+    assert "  A rul" in out and "  B rul" in out
 
 
 @pytest.mark.xfail(FROZEN_SHA256 is None, strict=True, reason="round-2 checker not frozen yet")
@@ -78,7 +83,7 @@ def test_entries_with_another_system_text_are_reported_in_their_own_group(
     cache_path, dev_prompts, capsys
 ):
     entry = json.loads(cache_path.read_text(encoding="utf-8").splitlines()[0])
-    entry["request"]["system"] = "An older system text."
+    entry["request"]["system"] = pr.system_for("rul", "v5")
     entry["key"] = "0" * 64
     with cache_path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry) + "\n")

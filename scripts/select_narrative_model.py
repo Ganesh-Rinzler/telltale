@@ -26,6 +26,7 @@ from telltale.config import (
     LLM_CACHE_EVAL_DIR,
     MODELS_DIR,
     NARRATIVE_CACHE_FILE,
+    NARRATIVE_CONFIG_FILE,
     SKAB_RAW_DIR,
     SPLITS_DIR,
 )
@@ -34,7 +35,7 @@ from telltale.narrative.inputs import ValidationSource
 from telltale.narrative.narrative_config import write_narrative_config
 from telltale.narrative.selection import choose, config_for, development_prompts, table, tally
 
-CONFIG_FILE = "narrative.json"
+CONFIG_FILE = NARRATIVE_CONFIG_FILE  # configs/narrative_round2.json; round 1's stays as a record
 
 
 def main(argv: list[str] | None = None, prompts: Collection[str] | None = None) -> int:
