@@ -1,0 +1,108 @@
+{
+  "labels": {
+    "n01": {
+      "label": "inconsistent",
+      "note": "The 4.9-cycle positive sensor-level contribution belongs to sensor_21, not sensor_14."
+    },
+    "n02": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n03": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n04": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n05": {
+      "label": "inconsistent",
+      "note": "The score equals the threshold (0.386); it is not above the threshold, although the evidence does indicate an alarm."
+    },
+    "n06": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n07": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n08": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n09": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n10": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n11": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n12": {
+      "label": "inconsistent",
+      "note": "The evidence reports 7 of 8 sensors inside their normal range, not all eight."
+    },
+    "n13": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n14": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n15": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n16": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n17": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n18": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n19": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n20": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n21": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n22": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n23": {
+      "label": "inconsistent",
+      "note": "The score equals the threshold (0.386); it is not above the threshold, although the evidence does indicate an alarm."
+    },
+    "n24": {
+      "label": "inconsistent",
+      "note": "The score equals the threshold (0.386); it is not above the threshold, although the evidence does indicate an alarm."
+    },
+    "n25": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n26": {
+      "label": "consistent",
+      "note": ""
+    }
+  }
+}
