@@ -92,6 +92,8 @@ def build_report(
     primary_tag = config.model
     primary = items_by_model[primary_tag]
     n_rul = sum(i.kind == "rul" for i in primary)
+    n_rej = sum(not e["accepted"] for e in key["items"])
+    n_acc = len(key["items"]) - n_rej
     engines = len({i.cluster for i in primary if i.kind == "rul"})
     files = len({i.cluster for i in primary if i.kind == "anomaly"})
     out: list[str] = [
@@ -131,8 +133,9 @@ def build_report(
         "",
         "## How the labels were produced",
         "",
-        "- Ganesh labelled 40 narratives of the primary model (20 drawn uniformly from the "
-        f"{ev.violation_rate(primary).k} rejected, 20 from the accepted, seed {ev.SEED}), blind: his "
+        f"- Ganesh labelled {len(key['items'])} narratives of the primary model ({n_rej} drawn "
+        f"uniformly from the {ev.violation_rate(primary).k} rejected (all of them if there are "
+        f"fewer than {ev.SAMPLE_PER_ARM}), {n_acc} from the accepted, seed {ev.SEED}), blind: his "
         "file showed an id, the evidence and the narrative, with no checker verdict, rule id, "
         "template or source. Labels: `consistent`, `inconsistent`, `unsure` (note required), by the "
         "round-1 rubric, unchanged (rubric version 3 with its final clauses). **The labels are "
@@ -141,7 +144,7 @@ def build_report(
     ]
     if rater2 is not None and rater2_info is not None:
         out.append(
-            "- A second rater labelled the same 40. As recorded in its file, the rater is "
+            f"- A second rater labelled the same {len(key['items'])}. As recorded in its file, the rater is "
             f'"{rater2_info.get("rater", "not recorded")}" and the conditions were: '
             f"{rater2_info.get('conditions', 'not recorded')} Agreement is reported below; "
             "disagreements are reported only."
@@ -172,9 +175,9 @@ def build_report(
         "## Hand labels of the primary model",
         "",
         *label_section("Ganesh's labels", primary, key, labels, template_passes),
-        "With 20 narratives per arm the intervals are wide. Zero misses among 20 accepted "
-        "narratives would bound the false-accept rate only to about 14% (exact one-sided) or 16.1% "
-        "(two-sided Wilson).",
+        f"With {n_rej} rejected and {n_acc} accepted narratives labelled, the intervals are wide. "
+        "Zero misses among 20 accepted narratives would bound the false-accept rate only to about "
+        "14% (exact one-sided) or 16.1% (two-sided Wilson).",
         "",
         "### `unsure` labels, verbatim",
         "",
@@ -231,8 +234,9 @@ def build_report(
     out += [
         "## Limitations",
         "",
-        "- 40 labelled narratives, 20 per arm: intervals are wide, and the false-accept and catch "
-        "rates are estimates from a sample of the primary model's 140 narratives.",
+        f"- {len(key['items'])} labelled narratives ({n_rej} rejected, {n_acc} accepted): intervals "
+        "are wide, and the false-accept and catch rates are estimates from a sample of the "
+        "primary model's 140 narratives.",
         "- One labeller (Ganesh); labels final when committed.",
         "- The fresh RUL cuts are on round 1's engines; the fresh alarms are in other runs of "
         "round 1's files. Round 2 is a re-test on partly the same units, not on new ones.",

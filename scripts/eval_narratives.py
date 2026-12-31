@@ -289,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
             f"\nwrote {SAMPLE_PATH.name} ({len(sample)} narratives: {n_rej} from the rejected, "
             f"{len(sample) - n_rej} from the accepted) and {KEY_PATH.name}"
         )
-        print("Open only the sample file. Labels go in data/labels/narratives_validation.json.")
+        print(f"Open only the sample file. Labels go in {LABELS_PATH.relative_to(PROJECT_ROOT)}.")
     return 0
 
 
