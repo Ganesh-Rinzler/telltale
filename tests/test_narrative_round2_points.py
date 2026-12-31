@@ -245,3 +245,40 @@ def test_the_committed_file_keeps_the_rules_against_round_1_with_the_real_source
     r2.check_against_round1(
         r2.read_points(COMMITTED), old_cuts, old_alarms, source.lifetimes, source.alarm_positions
     )
+
+
+def write_points_and_hashes(tmp_path, tamper=False):
+    points = tmp_path / r2.FILENAME
+    points.write_text(json.dumps(make_doc(), indent=2), encoding="utf-8")
+    import hashlib
+
+    digest = hashlib.sha256(points.read_bytes()).hexdigest()
+    hashes = tmp_path / splits.HASHES_FILENAME
+    hashes.write_text(json.dumps({r2.FILENAME: ("0" * 64 if tamper else digest)}), encoding="utf-8")
+    return points, hashes
+
+
+def test_points_problem_is_none_for_the_recorded_file(tmp_path):
+    points, hashes = write_points_and_hashes(tmp_path)
+    assert r2.points_problem(points, hashes) is None
+
+
+def test_points_problem_names_a_missing_file_a_wrong_hash_and_an_unreadable_hashes_file(tmp_path):
+    assert "does not exist" in r2.points_problem(tmp_path / "none.json", tmp_path / "h.json")
+    points, hashes = write_points_and_hashes(tmp_path, tamper=True)
+    assert "does not match" in r2.points_problem(points, hashes)
+    hashes.write_text("not json", encoding="utf-8")
+    assert "cannot read" in r2.points_problem(points, hashes)
+    assert "cannot read" in r2.points_problem(points, tmp_path / "absent.json")
+
+
+def test_points_problem_refuses_an_invalid_document(tmp_path):
+    points, hashes = write_points_and_hashes(tmp_path)
+    points.write_text(json.dumps({"rul": {}}), encoding="utf-8")
+    assert "cannot read" in r2.points_problem(points, hashes)
+
+
+def test_tight_strata_lists_the_smallest_first_and_breaks_ties_by_engine_then_stratum():
+    sizes = {57: [9, 2, 11, 12, 30], 3: [9, 20, 9, 40, 50], 5: [30, 9, 40, 50, 60]}
+    assert r2.tight_strata(sizes) == [(57, 1, 2), (3, 0, 9), (3, 2, 9)]
+    assert r2.tight_strata(sizes, n=1) == [(57, 1, 2)]

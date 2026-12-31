@@ -1,16 +1,18 @@
-"""Narrate the evaluation set with the frozen prompt and the three candidate models.
+"""Narrate the round-2 evaluation set with the frozen prompt and the three candidate models.
 
 Usage (Ollama must be running and the three models pulled; run this only after
-configs/narrative.json is committed):
+configs/narrative_round2.json is committed):
     uv run python scripts/narrate_eval.py [--counts-only] [--cache PATH] [--url URL]
 
-The evaluation set is the 80 FD001 validation cuts of the 16 validation engines that are not in the
-development set, and the first 10 selected alarms of each SKAB validation file other than the
-development file (see telltale.narrative.points). The point counts are printed before anything is
-generated. Prompt v4 and the chosen model are read from configs/narrative.json; the script refuses
-if the prompt in prompt.py is not the one the config pins, or if a pulled model's weights digest is
-not the one the development run used. Every response goes into llm_cache/eval/narratives.jsonl
-(committed); a repeated run reads the cache and calls nothing.
+The evaluation set is the 140 fresh points of data/splits/narrative_round2_points.json (80 FD001
+validation cuts and 60 SKAB validation alarms, none of them a development point or a round-1
+evaluation point; see telltale.narrative.round2_points). The script refuses unless that file's
+SHA-256 is the one recorded in data/splits/manifest_hashes.json. The point counts are printed
+before anything is generated. The prompt and the chosen model are read from
+configs/narrative_round2.json; the script refuses if the prompt in prompt.py is not the one the
+config pins, or if a pulled model's weights digest is not the one the development run used. Every
+response goes into llm_cache/eval/narratives_round2.jsonl (committed); a repeated run reads the
+cache and calls nothing.
 
 This script prints no narrative text and no checker verdict: the evaluation narratives are not read
 before Ganesh labels a blind sample (plan, section 5). Reads the model folder, the FD001 training
@@ -30,9 +32,12 @@ from telltale.config import (
     LLM_CACHE_EVAL_DIR,
     MODELS_DIR,
     NARRATIVE_CACHE_FILE,
+    NARRATIVE_CONFIG_FILE,
     SKAB_RAW_DIR,
     SPLITS_DIR,
 )
+from telltale.data import splits
+from telltale.narrative import round2_points as r2
 from telltale.narrative.candidates import CANDIDATES
 from telltale.narrative.generate import narrate_points
 from telltale.narrative.inputs import ValidationSource
@@ -55,25 +60,32 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--url", default=DEFAULT_URL)
     parser.add_argument("--cache", type=Path, default=LLM_CACHE_EVAL_DIR / NARRATIVE_CACHE_FILE)
-    parser.add_argument("--config", type=Path, default=CONFIGS_DIR / "narrative.json")
+    parser.add_argument("--config", type=Path, default=CONFIGS_DIR / NARRATIVE_CONFIG_FILE)
+    parser.add_argument("--points", type=Path, default=SPLITS_DIR / r2.FILENAME)
+    parser.add_argument("--hashes", type=Path, default=SPLITS_DIR / splits.HASHES_FILENAME)
     parser.add_argument(
         "--counts-only", action="store_true", help="print the point counts and stop"
     )
     args = parser.parse_args(argv)
 
     if not args.config.exists():
-        print(f"PROBLEM: {args.config} does not exist; choose the model first (TAT-87).")
+        print(f"PROBLEM: {args.config} does not exist; choose the model first (TAT-93).")
         return 1
     config = read_narrative_config(args.config)
     if config.prompt_sha256 != prompt_sha256():
-        print("PROBLEM: the prompt in prompt.py is not the one configs/narrative.json pins.")
+        print(f"PROBLEM: the prompt in prompt.py is not the one {args.config.name} pins.")
         return 1
     print(f"prompt {PROMPT_VERSION} (as pinned); primary model {config.model}")
+    problem = r2.points_problem(args.points, args.hashes)
+    if problem:
+        print(f"PROBLEM: {problem}")
+        return 1
 
     source = ValidationSource(MODELS_DIR, CONFIGS_DIR, SPLITS_DIR, CMAPSS_RAW_DIR, SKAB_RAW_DIR)
-    development, evaluation = source.points()
-    if set(development) & set(evaluation):
-        print("PROBLEM: development and evaluation points overlap.")
+    development, round1 = source.points()
+    evaluation = r2.points_of(r2.read_points(args.points))
+    if set(evaluation) & (set(development) | set(round1)):
+        print("PROBLEM: the fresh points overlap a development or a round-1 evaluation point.")
         return 1
     n_rul = sum(p.kind == "rul" for p in evaluation)
     files = Counter(p.group for p in evaluation if p.kind == "anomaly")

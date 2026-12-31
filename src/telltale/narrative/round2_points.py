@@ -324,6 +324,27 @@ def points_of(doc: Mapping[str, Any]) -> list[Point]:
     return [*rul, *anomaly]
 
 
+def points_problem(points: Path, hashes: Path) -> str | None:
+    """Why the round-2 points file cannot be used, or None: it must exist, be valid, and be the
+    file whose SHA-256 is recorded in manifest_hashes.json."""
+    if not Path(points).exists():
+        return f"{points} does not exist; Ganesh writes it with propose_round2_points.py (TAT-90)."
+    try:
+        read_points(points)
+        recorded = json.loads(Path(hashes).read_text(encoding="utf-8")).get(FILENAME)
+    except (ValueError, OSError) as problem:
+        return f"cannot read the points file or the hashes ({problem})."
+    if recorded != hashlib.sha256(Path(points).read_bytes()).hexdigest():
+        return f"{Path(points).name} does not match the SHA-256 recorded in {Path(hashes).name}."
+    return None
+
+
+def tight_strata(sizes: Mapping[int, Sequence[int]], n: int = 3) -> list[tuple[int, int, int]]:
+    """The n strata with the fewest allowed cycles: (engine, stratum, allowed), smallest first."""
+    rows = [(count, unit, j) for unit, counts in sizes.items() for j, count in enumerate(counts)]
+    return [(unit, j, count) for count, unit, j in sorted(rows)[:n]]
+
+
 def read_points(path: Path) -> dict[str, Any]:
     """Read and validate the committed points file."""
     doc = json.loads(Path(path).read_text(encoding="utf-8"))

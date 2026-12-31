@@ -374,6 +374,28 @@ def test_narrate_eval_refuses_without_a_config_or_with_another_prompt(tmp_path, 
     assert "not the one" in capsys.readouterr().out
 
 
+def test_narrate_eval_refuses_a_missing_or_altered_points_file(tmp_path, capsys):
+    import json
+
+    script = load_eval_script()
+    good = sel.config_for(
+        result(1, "B", 40, version=pr.PROMPT_VERSION, system_hash=pr.prompt_sha256())
+    )
+    from telltale.narrative.narrative_config import write_narrative_config
+
+    config = tmp_path / "narrative_round2.json"
+    write_narrative_config(good, config)
+    hashes = tmp_path / "manifest_hashes.json"
+    hashes.write_text(json.dumps({"narrative_round2_points.json": "0" * 64}), encoding="utf-8")
+    args = ["--config", str(config), "--hashes", str(hashes)]
+    assert script.main([*args, "--points", str(tmp_path / "missing.json")]) == 1
+    assert "does not exist" in capsys.readouterr().out
+    altered = tmp_path / "narrative_round2_points.json"
+    altered.write_text("{}", encoding="utf-8")
+    assert script.main([*args, "--points", str(altered)]) == 1
+    assert "PROBLEM: cannot read" in capsys.readouterr().out
+
+
 def test_entries_of_other_points_are_ignored(narrative_world, tmp_path):
     plan = [(pr.PROMPT_VERSION, "A", 40, 45), (pr.PROMPT_VERSION, "A", 0, 10, "eval")]
     path = build_cache(narrative_world, tmp_path, plan)
