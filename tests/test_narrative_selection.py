@@ -266,7 +266,10 @@ def real_development_prompts():
     return sel.development_prompts(source)
 
 
-@pytest.mark.skipif(not CACHE.exists(), reason="no committed narrative cache")
+@pytest.mark.skip(
+    reason="round 1's table (v2 to v4); reproduce it at the tag stage4-narratives-r1. A round-2 "
+    "version replaces this test in TAT-93"
+)
 def test_the_committed_cache_gives_the_reproduced_table_and_the_chosen_pair():
     results = sel.tally(CACHE, real_development_prompts())
     table = {(r.group, r.letter): r.passed for r in results}

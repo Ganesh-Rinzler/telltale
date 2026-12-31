@@ -13,16 +13,26 @@ import pytest
 
 import telltale.narrative.checker as checker
 
-# SHA-256 of checker.py with LF line ends
-FROZEN_SHA256 = "9dccb482c24f77ad925376176107b4e3b16e93b1d01b45086047b1f23dfb9f50"
+# SHA-256 of checker.py with LF line ends. None while round 2's checker is still being developed
+# (TAT-92: written, run once over the development narratives, one fix round); the freeze commit
+# sets it, which also ends the expected failure below. Round 1's pin (sha256 9dccb482c24f...) is
+# what the tag stage4-narratives-r1 holds.
+FROZEN_SHA256: str | None = "70a6378fc88545563db0e6ae92eaffc9a4e2a78fcb5c7ec6f9c40e7f4e80b70f"
+
+ROUND_2_RULE_IDS = (
+    "form", "number", "unit", "sign", "name", "statistic", "direction", "unlisted", "base",
+    "unsupported", "side", "kind",
+)  # fmt: skip
 
 
-# Round 2 (TAT-89): the checker changes in place until it is frozen again in TAT-92. S2 (TAT-91)
-# made the one change the new evidence needs (the anomaly evidence has no top_sensors). The strict
-# xfail means: it must fail now, and if the hash ever matches again this test turns red, so the
-# marker cannot be forgotten. TAT-92 replaces FROZEN_SHA256 with the round-2 hash and removes it.
-# The round-1 hash above is what the tag stage4-narratives-r1 pins.
-@pytest.mark.xfail(strict=True, reason="checker.py changes in round 2 until the freeze in TAT-92")
+def test_checker_py_defines_the_twelve_round_2_rules() -> None:
+    assert checker.RULE_IDS == ROUND_2_RULE_IDS
+
+
+# Strict: while FROZEN_SHA256 is None this must fail (and shows as an expected failure); once it is
+# set, the condition is false and the test is a normal pin. If the hash ever matches a None, the
+# strict marker turns the run red, so the marker cannot be forgotten.
+@pytest.mark.xfail(FROZEN_SHA256 is None, strict=True, reason="round-2 checker not frozen yet")
 def test_checker_py_is_the_frozen_one() -> None:
     data = Path(checker.__file__).read_bytes().replace(b"\r\n", b"\n")
     assert hashlib.sha256(data).hexdigest() == FROZEN_SHA256, (

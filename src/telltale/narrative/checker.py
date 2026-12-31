@@ -4,22 +4,30 @@ Input: the narrative text, the evidence it was written from, and the finish reas
 Verdict, accepted or rejected, with the rule ids and the offending snippets (snippets go to the
 evaluation report and to logs, never to the API response). All violations are collected.
 
-Rules (docs/plans/28-12-2026_plan_narratives.md section 4, version 6):
+Rules (docs/plans/28-12-2026_plan_narratives.md section 4, version 6; round 2 adds `unlisted` and
+`base` and widens `name`, docs/plans/29-12-2026_plan_narratives-round-2.md section 2):
   form         empty, cut off, too long, or not plain text
   number       a number that is not an evidence number (rounding allowed, invented precision not)
   unit         a unit word after a number that no matching evidence number has
   sign         an explicit sign that no matching evidence number has
-  name         a sensor that is not in the evidence, or one that does not exist
+  name         a sensor that is not in the evidence, or one that does not exist (round 2: every
+               SKAB sensor name counts as a mention anywhere, with or without the word "sensor")
   statistic    a statistic phrase that the sensors named in the sentence do not have
   direction    raises/lowers opposite to the evidence, in a sentence naming exactly one sensor
+  unlisted     (round 2) raises/lowers said of the one sensor a sentence names, which the evidence
+               lists no feature for (it is at most in deviation.outside)
+  base         (round 2) a clause with "recent" and the base value's number: the base value
+               called a recent average (the fix round narrowed it from the sentence)
   unsupported  causal, diagnostic, time, advice, certainty or first-person wording
   side         (anomaly) an inside/outside count claim that contradicts the evidence
   kind         (anomaly) a word that cannot belong to this kind of narrative ("interval")
 
 What it cannot do: it checks form, numbers, names and word lists, not meaning. A sentence that
 reuses allowed numbers and names in the wrong place passes unless a rule above happens to see it
-(tests/test_narrative_checker.py documents these blind spots). Frozen at the end of TAT-86: any
-later change is a recorded change and invalidates the labelled sample.
+(tests/test_narrative_checker.py documents these blind spots). Round 1's version was frozen at the
+end of TAT-86 (the tag stage4-narratives-r1). This version is round 2's; it is developed on the
+development set, has one fix round, and is frozen again with a new hash pin (TAT-92). Any later
+change is a recorded change and invalidates the labelled sample.
 """
 
 from __future__ import annotations
@@ -35,7 +43,6 @@ from telltale.narrative.evidence import (
     DP_PERCENT,
     DP_RANGE_WIDTHS,
     DP_SCORE,
-    PLAIN_WORD_SENSORS,
     SKAB_SENSORS,
     check_evidence,
     round_half_up,
@@ -49,6 +56,8 @@ RULE_IDS = (
     "name",
     "statistic",
     "direction",
+    "unlisted",
+    "base",
     "unsupported",
     "side",
     "kind",
@@ -113,11 +122,15 @@ LEXICON: tuple[tuple[str, str, int], ...] = (
     ("as an AI", r"\bas\s+an\s+ai\b", re.I),
 )
 
-# A denial of cause is not a claim of cause: "cause" or "causes" directly after not, no, nor or
-# without (with only these filler words between) is masked before the lexicon runs. Everything
-# else with "cause" is still scanned: "not what causes it", "not caused by", "due to" (version 7).
+# A denial of cause is not a claim of cause: "cause", "causes" or "caused" directly after not, no,
+# nor, without, or "do/does not indicate" (with only these filler words between) is masked before
+# the lexicon runs. Everything else is still scanned: "not caused by", "because", "due to".
+# Round 2 fix round (TAT-92, F2): "actual" and "what" are filler words, "caused" is covered and
+# "do/does not indicate" opens a denial, so "not the actual causes", "not what causes it" and "do
+# not indicate actual causes" pass (round 1, version 7, had left the last two rejected).
 NEGATED_CAUSE = re.compile(
-    r"\b(?:not|no|nor|without)\s+(?:(?:on|the|of|any|a|an|by|for|to|root)\s+)*caus(?:e|es)\b",
+    r"\b(?:not|no|nor|without|(?:do|does)\s+not\s+indicate)\s+"
+    r"(?:(?:on|the|of|any|a|an|by|for|to|root|actual|what)\s+)*caus(?:e|es|ed)\b",
     re.I,
 )
 
@@ -308,14 +321,9 @@ def _name_pattern(name: str) -> str:
     return "(?<![a-z0-9])" + r"[\s_\-]*".join(parts) + "(?![a-z0-9])"
 
 
-_CONTEXT = r"(?:sensor|reading|measurement|signal)s?"
-_NAMED = [
-    (re.compile(_name_pattern(n), re.I), n) for n in SKAB_SENSORS if n not in PLAIN_WORD_SENSORS
-]
+# Round 2: every SKAB sensor name is a mention anywhere in the text (a bare "pressure" too).
+_NAMED = [(re.compile(_name_pattern(n), re.I), n) for n in SKAB_SENSORS]
 _IDENTIFIER = re.compile(r"(?<![a-z0-9_])(sensor|setting)[\s_\-]*(\d+)(?![a-z0-9]|\.\d)", re.I)
-_PLAIN = "|".join(PLAIN_WORD_SENSORS)
-_PLAIN_BEFORE = re.compile(rf"(?<![a-z0-9_])({_PLAIN})\s+{_CONTEXT}\b", re.I)
-_PLAIN_AFTER = re.compile(rf"\b{_CONTEXT}\s+({_PLAIN})\b", re.I)
 
 
 @dataclass(frozen=True)
@@ -334,9 +342,6 @@ def sensor_mentions(text: str) -> list[SensorMention]:
     for pattern, name in _NAMED:
         for m in pattern.finditer(text):
             found.append(SensorMention(m.start(), m.end(), name, m[0]))
-    for pattern in (_PLAIN_BEFORE, _PLAIN_AFTER):
-        for m in pattern.finditer(text):
-            found.append(SensorMention(m.start(1), m.end(1), m[1].lower(), m[1]))
     found.sort(key=lambda s: (s.start, -(s.end - s.start)))
     kept: list[SensorMention] = []
     for mention in found:
@@ -492,10 +497,46 @@ def _statistic_and_direction(
                 (sensor,) = named
                 signs = signs_of.get(sensor, set())
                 if not signs:
-                    unchecked_direction += 1
+                    # round 2 (unlisted): the sensor has no listed feature, so it cannot be said
+                    # to raise or lower the output
+                    out.append(Violation("unlisted", sentence.strip()))
                 elif (ups and "+" not in signs) or (downs and "-" not in signs):
                     out.append(Violation("direction", sentence.strip()))
     return out, unchecked_direction, unchecked_statistic
+
+
+RECENT = re.compile(r"\brecent\b", re.I)
+
+
+def _base(
+    text: str,
+    spans: list[tuple[int, int]],
+    masked: str,
+    evidence: Mapping[str, Any],
+) -> list[Violation]:
+    """Round 2: a sentence with "recent" and the base value's number (the base called a recent
+    average). `masked` is the text with sensor names blanked, so "sensor_4" is not a number."""
+    if evidence["kind"] == "rul":
+        base = EvNumber(float(evidence["base_cycles"]), DP_CYCLES, "cycles", "base_cycles")
+    else:
+        base = EvNumber(float(evidence["base_score"]), DP_SCORE, "score", "base_score")
+    out: list[Violation] = []
+    for start, end in spans:
+        # Round 2 fix round (TAT-92, F1): the clause, not the whole sentence. The template says
+        # "Compared with the model's average prediction of 103.9 cycles, the prediction depends
+        # most on the recent average of sensor_4", which is one sentence but two clauses.
+        sentence = text[start:end]
+        bounds = [0]
+        for m in CLAUSE_SPLIT.finditer(sentence):
+            bounds += [m.start(), m.end()]
+        bounds.append(len(sentence))
+        for a, b in zip(bounds[::2], bounds[1::2], strict=True):
+            clause = sentence[a:b]
+            if not RECENT.search(clause):
+                continue
+            if any(number_matches(m, base) for m in number_mentions(masked[start + a : start + b])):
+                out.append(Violation("base", clause.strip()))
+    return out
 
 
 def _lexicon(text: str, evidence: Mapping[str, Any]) -> list[Violation]:
@@ -566,6 +607,7 @@ def check(text: str, evidence: Mapping[str, Any], finish_reason: str = "stop") -
         text, spans, mentions, evidence
     )
     violations += more
+    violations += _base(text, spans, masked, evidence)
     violations += _lexicon(text, evidence)
     if evidence["kind"] == "anomaly":
         violations += _side(text, spans, evidence)

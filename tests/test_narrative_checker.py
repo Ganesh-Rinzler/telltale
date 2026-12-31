@@ -160,6 +160,11 @@ GOOD = [
     ("g28 one outside", "M", "One sensor is outside its normal range and 7 sensors are inside."),
     ("g29 two sensors", "M", "The motor_current sensor's recent variability raises the score by 0.016, and the volume_flow_rate_rms sensor's latest value and recent average each raise it by 0.012."),
     ("g30 names without suffix", "N", "The score of 0.467 depends most on the thermocouple, motor_current and pressure sensors."),
+    ("g31 bare pressure", "N", "The recent trend of pressure raises the score by 0.022."),
+    ("g32 motor current spelled out", "N", "The recent variability of the motor current sensor raises the score by 0.028."),
+    ("g35 base and a recent statistic in two clauses", "R", "The recent average of sensor_4 raises the prediction by 8.7 cycles, while the model's average prediction is 103.9 cycles."),
+    ("g36 base first, recent statistic second (the template shape)", "R", "Compared with the model's average prediction of 103.9 cycles, the prediction depends most on the recent average of sensor_4 (raises it by 8.7 cycles)."),
+    ("g33 base in its own sentence", "R", "The recent average of sensor_4 raises the prediction by 8.7 cycles. The model's average prediction is 103.9 cycles."),
 ]  # fmt: skip
 
 
@@ -224,6 +229,14 @@ BAD = [
     ("b50 temperature reading", "N", "The temperature reading is high.", {"name"}),
     ("b51 seven outside", "M", "Seven out of eight sensors are outside their ranges.", {"side"}),
     ("b52 made-up sensor 7", "N", "The score depends on thermocouple, motor_current and pressure sensors, and on sensor 7.", {"name"}),
+    # round 2 (TAT-92): the widened name rule, unlisted and base; several are round 1's mistakes
+    ("b53 bare name not in the evidence", "R", "The pressure is high, and the recent average of sensor_4 raises the prediction by 8.7 cycles.", {"name"}),
+    ("b54 bare voltage", "M", "The voltage is outside its normal range.", {"name"}),
+    ("b55 outside only, said to raise", "M", "The accelerometer2_rms sensor raises the score by 0.09.", {"unlisted"}),
+    ("b56 base called a recent average", "R", "The recent average prediction is 103.9 cycles.", {"base"}),
+    ("b57 base score called a recent average", "N", "The recent average score is 0.377.", {"base"}),
+    ("b58 base rounded, called recent", "R", "The recent average of the prediction is about 104 cycles.", {"base"}),
+    ("b59 base in a recent clause, with another clause", "R", "The recent average prediction is 103.9 cycles, and sensor_4 raises the prediction by 8.7 cycles.", {"base"}),
 ]  # fmt: skip
 
 
@@ -250,6 +263,7 @@ BLIND_SPOTS = [
     ("a sensor on the wrong side", "M", "The volume_flow_rate_rms sensor is outside its normal range."),
     ("a meaning that is wrong", "R", "The model's output is not explained by the interval."),
     ("a unit slip on a word that is not a unit", "R", "The history covers 169 intervals."),
+    ("base split from recent by a comma", "R", "The recent average, 103.9 cycles, is the base."),
 ]  # fmt: skip
 
 
@@ -355,7 +369,10 @@ def test_a_range_with_a_hyphen_has_no_signs():
         ("the voltage signal", ["voltage"]),
         ("a temperature measurement", ["temperature"]),
         ("the current score", []),
-        ("the pressure is high", []),
+        ("the pressure is high", ["pressure"]),
+        ("Voltage and TEMPERATURE", ["voltage", "temperature"]),
+        ("the motor current", ["motor_current"]),
+        ("the motor-current sensor", ["motor_current"]),
         ("current and pressure sensors", ["pressure"]),
         ("sensors in total", []),
         ("sensor_4 and Sensor 9", ["sensor_4", "sensor_9"]),
@@ -439,7 +456,6 @@ def test_the_exact_caveats_may_be_quoted_and_paraphrases_may_not():
     assert verdict(spaced, "R").accepted
     assert verdict("The column level held on validation; sensor level weaker.", "R").accepted
     for paraphrase in (
-        "The contributions show what the model's output depends on, not what caused it.",
         "The contributions show what the model's output depends on, and what causes it.",
         "The contributions show that load causes the drop.",
     ):
@@ -468,6 +484,17 @@ def test_a_caveat_is_exempt_only_if_the_evidence_holds_it():
         "The score is shown without cause or diagnosis.",
         "It shows neither the sensors nor causes.",
         "NOT ON THE CAUSES.",
+        # round 2 (TAT-92, F2): each form below was rejected by round 1's checker and appears in
+        # the v5 development narratives of model A
+        "The contributions show what the model's output depends on, not the actual causes.",
+        "The model's output depends on these sensor trends, not on the actual causes.",
+        "The contributions show what the model's output depends on, not what causes the output.",
+        "The contributions show what the model's output depends on, not what caused it.",
+        "The model's output depends on these sensors, not on what caused the values to change.",
+        "The contributions do not indicate actual causes.",
+        "The contributions do not indicate causes, only what the output depends on.",
+        "The model's output does not indicate the cause of the anomaly.",
+        "The sensor was not caused by load.",
     ],
 )
 def test_a_denial_of_cause_is_not_rejected(text):
@@ -477,14 +504,20 @@ def test_a_denial_of_cause_is_not_rejected(text):
 @pytest.mark.parametrize(
     "text",
     [
-        "The model's output is based on what it depends on, not what causes it.",
-        "The model's output does not indicate the cause of the anomaly.",
-        "The sensor was not caused by load.",
         "The cause is wear.",
         "Wear causes this, not heat, which causes nothing.",
         "The drop is not due to the sensors but due to wear.",
         "The root cause is load, not wear, and the cause is clear.",
         "It is not a cause for concern, so the cause is minor.",
+        # an asserted cause stays rejected, also next to a denial (round 2, F2)
+        "An anomaly alarm is triggered because the score is above the threshold.",
+        "The motor_current sensor raises the output due to a gap from its recent average.",
+        "The thermocouple sensor causes the alarm.",
+        "The thermocouple sensor caused the alarm, and the contributions do not indicate actual causes.",
+        "The thermocouple sensor causes the alarm, not the actual causes.",
+        "Not the sensors: wear caused it.",
+        "The contributions show what the model's output depends on, and what causes it.",
+        "What causes the alarm is the thermocouple sensor.",
     ],
 )
 def test_other_wording_with_cause_is_still_rejected(text):
@@ -684,7 +717,7 @@ def test_changing_any_sensor_name_in_a_template_makes_it_fail(narrative_world):
     checked = 0
     for e in evidence_variants(narrative_world):
         text = template(e)
-        absent = sorted(KNOWN_SENSORS - ck.evidence_sensors(e) - set(ck.PLAIN_WORD_SENSORS))
+        absent = sorted(KNOWN_SENSORS - ck.evidence_sensors(e))
         for m in ck.sensor_mentions(text):
             changed = text[: m.start] + absent[0] + text[m.end :]
             assert "name" in ck.check(changed, e).rule_ids, (m.text, changed)

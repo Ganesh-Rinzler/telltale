@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 import pytest
+from test_narrative_checker_frozen import FROZEN_SHA256
 
 from telltale.narrative.candidates import CANDIDATES, GENERATION_OPTIONS
 from telltale.narrative.llm import CachedClient, LlmResponse, ResponseCache
@@ -66,9 +67,8 @@ def test_counts_by_rule_model_and_kind(cache_path, dev_prompts, capsys):
     assert "checker.py sha256 " in out
 
 
-@pytest.mark.xfail(strict=True, reason="checker.py changes in round 2 until the freeze in TAT-92")
+@pytest.mark.xfail(FROZEN_SHA256 is None, strict=True, reason="round-2 checker not frozen yet")
 def test_the_printed_hash_is_the_frozen_one(cache_path, dev_prompts, capsys):
-    from test_narrative_checker_frozen import FROZEN_SHA256
 
     load_script().main(["--cache", str(cache_path)], dev_prompts)
     assert f"sha256 {FROZEN_SHA256}" in capsys.readouterr().out
