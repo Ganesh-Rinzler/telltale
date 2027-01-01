@@ -64,6 +64,7 @@ llm_cache/      eval/ committed (cached LLM responses of the evaluation); runtim
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
+data/labels/    committed, hand labels (Ganesh only)
 docker-compose.yml  API + PostgreSQL (docker compose up); .env.example, .dockerignore at the root
 docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
