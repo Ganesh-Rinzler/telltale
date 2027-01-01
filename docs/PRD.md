@@ -232,11 +232,19 @@ $$
 - **Exit:** perturbing top-ranked features changes the score as claimed; published narratives match the evidence. **Outcome (2026-12-31):** faithfulness met; narrative half not met after two rounds; the API is template-only; Stage 5 proceeds under a waiver (decisions.md).
 - **Hypotheses:**
     - H4.1 The top-3 SHAP features move the RUL prediction several times more than random features.
-    - H4.2 Unchecked LLM narratives sometimes misstate numbers; the checker catches them. Not supported in both rounds. In round 2 the first condition (the checker's raw rate below 5%) decided it, which is a design flaw: see decisions.md.
+    - H4.2 Unchecked LLM narratives sometimes misstate numbers; the checker catches them. Not supported in both rounds. In round 2 the first condition (the checker's raw rate below 5%) decided it, which is a design flaw: see decisions.md. Had the 5% gate passed, round 2 would have been "inconclusive" (5 inconsistent labels, 10 needed), not "supported".
 - **Changes during this stage** (tickets added after the plan was set; reasons in [decisions.md](decisions.md)):
     - TAT-78 Explain API and Compose, with TAT-79 Alembic migrations (the database schema is now changed only by migrations), TAT-80 explain endpoints, TAT-81 Docker Compose for the API and PostgreSQL, TAT-82 PostgreSQL tests in CI instead of skipping them. Docker Compose was already in the methods above; the others were added.
     - Two narrative rounds: round 1 TAT-83 (sub-tickets TAT-84 to TAT-87), round 2 TAT-89 (TAT-90 to TAT-94); TAT-88, the narrative endpoint, under TAT-89, built template-only.
     - Explanations are computed on request and not stored (decisions: "Explanations are computed on request, not stored"), which departs from the Database row of the components table, where explanations are listed among the stored things. If a later stage needs cached evidence it adds a table through a migration.
+    - TAT-95, release fixes after the Stage 4 review: documents and records only. Nothing is retuned and nothing new is evaluated.
+- **Open for Stage 5:**
+    - Which RUL number to act on, the point prediction or the lower bound. Not decided in Stage 4 (decisions, 2026-12-24).
+    - There is no RUL training-range artifact, which what-if needs for clamping and for the distance-to-training-data check. The stored ranges cover SKAB only.
+    - Sensor-level explanations are weaker than column-level ones (`reports/stage4_validation_faithfulness.md`), so the dashboard should lead with features or say so.
+    - The template passes the checker but was never hand-labelled, so it must not be presented as verified.
+    - An out-of-range input flag, not built in Stage 4 (logged in TAT-71, decisions 2026-12-24): a very large anomaly input gets a saturated score, which may not alarm. To be designed on validation data.
+    - AWS gaps: no authentication; no CORS setup; request size limits are checked only after the body is parsed; the models to deploy must be built from a clean tree.
 
 ### Stage 5 — What-if and product polish (weeks 7–8)
 

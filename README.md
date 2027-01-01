@@ -79,12 +79,15 @@ Lower-bound rule (second use of the test set; report only, no verdict): acting o
 **Known limitations (Stage 3).**
 
 - The PASS is marginal and over-covering: 97 of 100 test engines against a 90% target, with one more covered engine a FAIL. It is a pass on a band, not evidence that coverage is 90%.
-- Explanations are computed on request and not stored, so the caller must send the history or recording again (it is checked against the recorded hash). The Compose stack is verified by hand, not in CI (CI only checks that the file parses): the models need raw data that CI does not have. Faithfulness of the SHAP rankings was checked on validation data at column level and is weaker at sensor level (see [reports/stage4_validation_faithfulness.md](reports/stage4_validation_faithfulness.md)).
 - Request size limits (1,000 cycles, 50,000 rows) are checked after the body has been parsed, so an oversized body is still read first.
-- Migrations run inside the API process at startup. With several API replicas each would run them, so that needs a separate migration step first; the stack here runs one replica.
 - Alarm events are runs of consecutive alarmed rows, so one fault can appear as several events when a single row falls below the threshold.
 - Very large finite anomaly inputs are either rejected with 422 (when standardizing them overflows, which needs a scale below 1) or scored with 200 and a saturated score: the same score as any reading beyond the range the forest was fitted on, which may or may not exceed the alarm threshold. No magnitude bound was added. An out-of-training-range flag on the response is a Stage 4/5 candidate, to be designed on validation data.
 - The API's short-history note rests on validation only.
+
+**Known limitations (Stage 4).**
+
+- Explanations are computed on request and not stored, so the caller must send the history or recording again (it is checked against the recorded hash). The Compose stack is verified by hand, not in CI (CI only checks that the file parses): the models need raw data that CI does not have. Faithfulness of the SHAP rankings was checked on validation data at column level and is weaker at sensor level (see [reports/stage4_validation_faithfulness.md](reports/stage4_validation_faithfulness.md)).
+- Migrations run inside the API process at startup. With several API replicas each would run them, so that needs a separate migration step first; the stack here runs one replica.
 - The API image is about 1 GB because `mlflow` (with `pyarrow`) is installed although the API never imports it; a separate dependency group for it is the Stage 5 option. A database password with an `@` or other URL characters must be percent-encoded (with Compose, letters and digits only); the service refuses such a URL at startup with a message that does not echo it.
 
 ## API
@@ -146,9 +149,9 @@ The datasets are not included in this repository. They are downloaded by the scr
 
 ## Project status
 
-Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is merged into `dev` with its exit criterion passed on a band's upper edge (see above); it is not yet released or tagged.
+Stage 0 (data audit and frozen splits) is complete and tagged `stage-0`. Stage 1 (anomaly detection on SKAB) is released and tagged `stage-1`. Stage 2 (RUL prediction on C-MAPSS FD001) is released and tagged `stage-2` with the exit criterion not met; work proceeds to Stage 3 under a recorded waiver (see [docs/decisions.md](docs/decisions.md)). Stage 3 (uncertainty, API and persistence) is released and tagged `stage-3`, with its exit criterion passed on a band's upper edge (see above). Stage 4 (explanations): the faithfulness half of the exit is met and the narrative half is not met after two rounds, so the API is template-only and Stage 5 proceeds under a waiver (see [docs/decisions.md](docs/decisions.md)).
 
-Stage 4 narrative evaluation ran in two rounds, and neither passed the narrative half of the exit: the checker accepted narratives that hand labels marked inconsistent. The API therefore shows the template narrative, built from the evidence, and never calls an LLM at runtime. The LLM narrator, its cache and both evaluation reports are kept as the evaluated attempt: `reports/stage4_validation_narratives.md` (round 1) and `reports/stage4_validation_narratives_round2.md` (round 2). Round 2 is reproduced with `uv run python scripts/eval_narratives.py --show-labels --rater2 data/labels/narratives_round2_rater2.json`. No narrative metric is quoted here; the reports give them with their intervals.
+In both narrative rounds the checker accepted narratives that hand labels marked inconsistent. The API therefore shows the template narrative, built from the evidence, and never calls an LLM at runtime. The LLM narrator, its cache and both evaluation reports are kept as the evaluated attempt: `reports/stage4_validation_narratives.md` (round 1) and `reports/stage4_validation_narratives_round2.md` (round 2). Round 2 is reproduced with `uv run python scripts/eval_narratives.py --show-labels --rater2 data/labels/narratives_round2_rater2.json`. No narrative metric is quoted here; the reports give them with their intervals.
 
 ## Reproducing the round-1 narrative evaluation
 
