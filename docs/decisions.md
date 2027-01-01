@@ -494,6 +494,14 @@ The first run of the checker over the 135 development narratives (cache only; it
 
 After the fix round (negated-cause exception, plan version 7) and the freeze (`checker.py` sha256 `9dccb482c24f77ad925376176107b4e3b16e93b1d01b45086047b1f23dfb9f50`), the same 135 narratives give 56 rejected, 79 accepted; narratives with each rule: form 3, number 13, unit 0, sign 0, name 1, statistic 5, direction 0, unsupported 5, side 21, kind 30. Most of the `cause` rejections are now covered by the exception; the forms "not what causes it" and "does not indicate the cause of the anomaly" remain. Reproduced by Ganesh with `uv run python scripts/check_dev_narratives.py` on 2026-12-28: same hash, same counts.
 
+#### TAT-87: Narrative consistency evaluation (round 1)
+
+Answers drafted with Claude's help and reviewed by Ganesh.
+
+- **The model and prompt were chosen on the development set, and the evaluation set was generated only after both were frozen. What would the evaluation's rejection rate have meant if they had been chosen on the evaluation set instead?** It would have been selection-biased: picking the best of several prompt and model pairs on the same points used to score them makes the rate optimistic, a best-of-several result rather than a held-out measurement of the chosen system. Freezing both before generating the evaluation set keeps it an honest estimate.
+- **Suppose none of the 20 accepted narratives had been labelled inconsistent. Why would the exit have passed, and what could still not be claimed about the false-accept rate?** The exit rule needed every published narrative to pass the checker and none of the 20 sampled accepted narratives to be labelled inconsistent, so 0 of 20 would have passed it. But 0 of 20 doesn't mean a 0% false-accept rate: it only bounds it, roughly below 14% (exact one-sided) or 16% (two-sided Wilson).
+- **H4.2 was "not supported" in round 1 although the raw violation rate was above 5%. Which condition failed, and why do the corrected and original labels give the same verdict although 8 labels changed?** Part (b) failed: the checker caught 13 of 22 narratives labelled inconsistent (59%), against the 90% needed. With the original labels it was 14 of 25 (56%). Both label sets had at least 10 inconsistent labels, and both catch rates were far below 90%, so changing 8 labels moved the number a few points but not the verdict.
+
 ### Stage 4: TAT-89 Narratives round 2
 
 #### TAT-90: Fresh evaluation points
