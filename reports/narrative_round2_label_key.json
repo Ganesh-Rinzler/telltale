@@ -1,0 +1,198 @@
+{
+  "items": [
+    {
+      "id": "n01",
+      "point_id": "rul/44/81",
+      "cache_key": "18e7101c97900a1d1b333915287117051db54ba399826edb5f16a8045df90163",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n02",
+      "point_id": "rul/44/182",
+      "cache_key": "dc159973a97dd4a66132f9fc16290b5a44ef8f3017bff33fd6d8c60a4416707d",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n03",
+      "point_id": "rul/82/174",
+      "cache_key": "81dced01c445bc7c9534e750a15cdd6943091e0d871120e810bf5b0eca853d68",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n04",
+      "point_id": "rul/22/47",
+      "cache_key": "1801ba26ff116c6df2bb7389ad9448fc9e9b2df95892abd0e713aecaf0694685",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n05",
+      "point_id": "anomaly/valve2/2/882",
+      "cache_key": "8817fb8878b4d9fbcd1a1e78aa499f7f270c838154361bfbe9ecc3e3b47acf20",
+      "accepted": false,
+      "rule_ids": [
+        "statistic"
+      ]
+    },
+    {
+      "id": "n06",
+      "point_id": "rul/35/73",
+      "cache_key": "5e0e8b751cf123e2d690b32892c0be02c82123b8696fea760ba6b81563ad6199",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n07",
+      "point_id": "anomaly/valve1/0/99",
+      "cache_key": "5ee8709be9d0e940b3eb22b9c5f7d8430bac1767c6ce0ef68a3fa70561f7fe25",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n08",
+      "point_id": "rul/60/100",
+      "cache_key": "1b1f84abeca9e3692584c5bb570a1115ea3dc03284c8eca55282cdb7682c44cc",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n09",
+      "point_id": "anomaly/other/12/346",
+      "cache_key": "0623875773e2397dff22100de6a48db49553fd1876b3fd91aabba40c15ae8130",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n10",
+      "point_id": "rul/98/142",
+      "cache_key": "51a65b8e395f7e394886cd98d1ba55386d0503e2d3ec811382ed6f358e34b0f4",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n11",
+      "point_id": "anomaly/valve1/0/515",
+      "cache_key": "854491b6709fad616f1427be1ea6d7dfe9bd7e7b97d1843230ea0c2c3a3501e0",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n12",
+      "point_id": "anomaly/valve2/2/825",
+      "cache_key": "27e89f1db97ee5f52eb5857a07c9e25bf6be8356f1ea112cb2f6337b8b614965",
+      "accepted": false,
+      "rule_ids": [
+        "side"
+      ]
+    },
+    {
+      "id": "n13",
+      "point_id": "rul/57/54",
+      "cache_key": "b197f7f6de3fc5fe43077143fca04f2d9bfd5d53cf026b59c5764259ee6c4516",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n14",
+      "point_id": "rul/22/114",
+      "cache_key": "420d3b613aa3a1461374d8c5d0f2740b96d3b8d514e90785057976fd5094b27f",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n15",
+      "point_id": "rul/51/81",
+      "cache_key": "cc44a2a2692c916cd5050391d8faf2d4a193d180aec4d944676522cc309fbf64",
+      "accepted": false,
+      "rule_ids": [
+        "unsupported"
+      ]
+    },
+    {
+      "id": "n16",
+      "point_id": "rul/33/176",
+      "cache_key": "cd69b2199896ae02c62065b9a9b297d8bec565d0fb7a3308218a9605567aecd8",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n17",
+      "point_id": "anomaly/valve1/0/282",
+      "cache_key": "a2ae26a7988d91668bff726230cc18205e81cbe923c4d7072186813e2df5c409",
+      "accepted": false,
+      "rule_ids": [
+        "unsupported"
+      ]
+    },
+    {
+      "id": "n18",
+      "point_id": "rul/46/112",
+      "cache_key": "606bf5716ac7dd273771ac240c4d6f7fe96ab4aaa691102ea28139f3d52bc802",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n19",
+      "point_id": "rul/50/118",
+      "cache_key": "d165120963023ed80a4ec4e04e78efba0c539d9cfd2031e8e919afb4bfa968d2",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n20",
+      "point_id": "anomaly/valve1/14/241",
+      "cache_key": "55cd27d1b47d22fb480b731923d5feee83984094bb53acf07a8e0d180af66746",
+      "accepted": false,
+      "rule_ids": [
+        "statistic"
+      ]
+    },
+    {
+      "id": "n21",
+      "point_id": "anomaly/other/12/461",
+      "cache_key": "4930b5bbda72f709d4148a9ce01d61f86318ab4318f6c495a6b34526ed1426c3",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n22",
+      "point_id": "rul/48/117",
+      "cache_key": "99840c1f8dedaf829aa651e6096ab8034a96b52dcaefebfecf23f1f82c9b5712",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n23",
+      "point_id": "anomaly/valve1/0/271",
+      "cache_key": "921962280e3aaa7b4c29949b2db0aed75236c5ea453a9ae922bf6fc58da805b6",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n24",
+      "point_id": "anomaly/other/8/850",
+      "cache_key": "1c1556beef532287a23bab9b65344eeef79cb9a9bed21996f8db016b59e66c54",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n25",
+      "point_id": "anomaly/valve2/2/688",
+      "cache_key": "044554cca9b43c096cfeec2d3f3e670bb7bdfd0a26dd11f9b85162e7bb684f6b",
+      "accepted": true,
+      "rule_ids": []
+    },
+    {
+      "id": "n26",
+      "point_id": "rul/60/121",
+      "cache_key": "b5c8073b1ec6fec48c97994aaeaded128e31e0fe47ef22fadd1d165fb8b37dcb",
+      "accepted": false,
+      "rule_ids": [
+        "unsupported"
+      ]
+    }
+  ]
+}

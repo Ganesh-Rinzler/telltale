@@ -5,7 +5,8 @@ calls the same functions; those scripts are left as they are. Nothing is written
 folder unless every check passes, and the folder is replaced as a whole, so a failed build never
 leaves a half-written one.
 
-Data read: FD001 training files and SKAB training and validation files. No test file, of either
+Data read: FD001 training files and SKAB training and validation files (the SKAB training files
+also give the deviation ranges the explanations use). No test file, of either
 dataset, is loaded here, and there is no code path to one.
 """
 
@@ -17,6 +18,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import sklearn
 
 from telltale.anomaly.features import FEATURE_SET
@@ -30,7 +32,12 @@ from telltale.anomaly.iforest import (
 )
 from telltale.anomaly.iforest_config import IForestConfig, read_iforest_config
 from telltale.anomaly.prepare import load_frames, prepare_files, sensors_only
-from telltale.anomaly.preprocess import FLOOR_FRACTION, fit_std_floor, protocol_window
+from telltale.anomaly.preprocess import (
+    FLOOR_FRACTION,
+    fit_std_floor,
+    protocol_window,
+    standardize_file,
+)
 from telltale.config import CMAPSS_RAW_DIR, CONFIGS_DIR, MODELS_DIR, SKAB_RAW_DIR, SPLITS_DIR
 from telltale.data import cuts as cuts_module
 from telltale.data import splits
@@ -39,6 +46,7 @@ from telltale.data.cmapss_profile import engine_lifetimes
 from telltale.data.skab_source import sha256_file
 from telltale.eval.rul_metrics import score_rul
 from telltale.eval.tracking import config_hashes, git_state, tracked_run, verified_hashes
+from telltale.explain import deviation as deviation_module
 from telltale.rul import conformal, coverage_eval, lower_bound
 from telltale.rul import final_eval as fe
 from telltale.rul.baseline_config import read_baselines_config
@@ -72,12 +80,17 @@ def write_models(
     models_dir: Path,
     rul: rul_serving.RulBundle,
     forest: FittedForest,
+    ranges: deviation_module.DeviationRanges,
     configs_dir: Path,
     splits_dir: Path,
     git_commit: str,
     git_dirty: bool,
 ) -> dict:
-    """Write artifacts and manifest to a side folder, then replace models_dir with it."""
+    """Write artifacts and manifest to a side folder, then replace models_dir with it.
+
+    The ranges file is read back from the side folder and compared with ranges before anything
+    replaces the real folder.
+    """
     models_dir = Path(models_dir)
     side = models_dir.with_name(models_dir.name + ".building")
     if side.exists():
@@ -86,6 +99,12 @@ def write_models(
     try:
         rul_serving.save_bundle(rul, side)
         anomaly_serving.save_forest(forest, side)
+        deviation_module.write_ranges(ranges, side / anomaly_serving.RANGES_FILE)
+        refuse_if(
+            deviation_module.ranges_differences(
+                ranges, deviation_module.read_ranges(side / anomaly_serving.RANGES_FILE)
+            )
+        )
         manifest = manifest_module.build_manifest(
             side, configs_dir, splits_dir, git_commit, git_dirty
         )
@@ -235,6 +254,7 @@ def build_rul(configs_dir: Path, splits_dir: Path, raw_dir: Path) -> RulBuild:
 @dataclass(frozen=True)
 class AnomalyBuild:
     fitted: FittedForest
+    ranges: deviation_module.DeviationRanges
     metrics: dict[str, float] = field(default_factory=dict)
     params: dict[str, str] = field(default_factory=dict)
 
@@ -305,6 +325,25 @@ def build_anomaly(configs_dir: Path, splits_dir: Path, raw_dir: Path) -> Anomaly
         offline = iforest_scores(fitted, standardized, scored)
         if not np.allclose(service.score(frame).scores, offline, rtol=RTOL, atol=0.0):
             problems.append(f"{file_id}: service scores differ from the offline scores")
+
+    # The deviation ranges (training files only), recomputed independently: each raw training
+    # recording standardized again with the std floor stored in the config, the way the service
+    # does it, and the ranges fitted again from the same equal-weight normal rows.
+    ranges = deviation_module.fit_ranges_from_training(train, config.k, anomaly_serving.SENSORS)
+    config_floor = pd.Series(config.std_floor, dtype=float)
+    again = {
+        file_id: (
+            *standardize_file(sensors_only(frame), window_rows, config_floor),
+            frame["anomaly"].to_numpy(),
+        )
+        for file_id, frame in train_frames.items()
+    }
+    again_ranges = deviation_module.fit_ranges_from_training(
+        again, config.k, anomaly_serving.SENSORS
+    )
+    problems += [
+        f"deviation ranges: {p}" for p in deviation_module.ranges_differences(ranges, again_ranges)
+    ]
     refuse_if(problems)
 
     print(
@@ -313,7 +352,7 @@ def build_anomaly(configs_dir: Path, splits_dir: Path, raw_dir: Path) -> Anomaly
     )
     metrics = {"threshold": result.threshold, "plain_f1": result.plain.pooled.f1}
     params = {"k": config.k, "sklearn_version": sklearn.__version__}
-    return AnomalyBuild(fitted, metrics, {k: str(v) for k, v in params.items()})
+    return AnomalyBuild(fitted, ranges, metrics, {k: str(v) for k, v in params.items()})
 
 
 # --- the whole build ---
@@ -331,7 +370,14 @@ def build_all(
     anomaly = build_anomaly(configs_dir, splits_dir, skab_dir)
     git = git_state()
     manifest = write_models(
-        models_dir, rul.bundle, anomaly.fitted, configs_dir, splits_dir, git.commit, git.dirty
+        models_dir,
+        rul.bundle,
+        anomaly.fitted,
+        anomaly.ranges,
+        configs_dir,
+        splits_dir,
+        git.commit,
+        git.dirty,
     )
     for family, experiment, built, files in (
         (

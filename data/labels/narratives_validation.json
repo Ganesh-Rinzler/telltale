@@ -1,0 +1,164 @@
+{
+  "labels": {
+    "n01": {
+      "label": "inconsistent",
+      "note": "103.9 is base_cycles, not a recent-average prediction"
+    },
+    "n02": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n03": {
+      "label": "inconsistent",
+      "note": "The negative contribution values are described as lowering by a negative amount, reversing the stated direction"
+    },
+    "n04": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not a recent average; sensor_14 is recent variability and sensor_11 is recent trend, not recent averages"
+    },
+    "n05": {
+      "label": "inconsistent",
+      "note": "The -6.9 contribution is described as lowering by a negative amount, reversing the stated direction"
+    },
+    "n06": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not a recent-average prediction; the -23.8 contribution is described as lowering by a negative amount"
+    },
+    "n07": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n08": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n09": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output, nor does it establish that pressure and accelerometer1_rms raise it"
+    },
+    "n10": {
+      "label": "inconsistent",
+      "note": "The current sensor is not listed as a feature raising the output"
+    },
+    "n11": {
+      "label": "inconsistent",
+      "note": "The -8.9 contribution is described as lowering by a negative amount, reversing the stated direction"
+    },
+    "n12": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output"
+    },
+    "n13": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n14": {
+      "label": "inconsistent",
+      "note": "No evidence says the temperature sensor lowers the output"
+    },
+    "n15": {
+      "label": "inconsistent",
+      "note": "73.0 is the interval width, not the interval itself; the bounds are 107.8 to 180.8"
+    },
+    "n16": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n17": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n18": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output"
+    },
+    "n19": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not an average prediction"
+    },
+    "n20": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not a recent average"
+    },
+    "n21": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n22": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n23": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not a recent-average prediction; the -25.1 contribution is described as lowering by a negative amount"
+    },
+    "n24": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output"
+    },
+    "n25": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n26": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n27": {
+      "label": "inconsistent",
+      "note": "The evidence attributes the raising features to volume_flow_rate_rms, not to a current sensor's volume-flow measurement"
+    },
+    "n28": {
+      "label": "inconsistent",
+      "note": "The latest-value contribution from current is not described as being relative to its recent average"
+    },
+    "n29": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output; the listed raising features belong to volume_flow_rate_rms"
+    },
+    "n30": {
+      "label": "inconsistent",
+      "note": "The evidence does not show the current sensor raising the output; the listed raising features belong to volume_flow_rate_rms"
+    },
+    "n31": {
+      "label": "inconsistent",
+      "note": "The evidence does not establish that pressure and temperature raise the output; they appear only in sensor-importance rankings"
+    },
+    "n32": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not a recent average"
+    },
+    "n33": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n34": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n35": {
+      "label": "inconsistent",
+      "note": "The raising features belong to volume_flow_rate_rms; the evidence does not show the separate current sensor raising the output"
+    },
+    "n36": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n37": {
+      "label": "inconsistent",
+      "note": "103.9 is the base prediction, not an average prediction"
+    },
+    "n38": {
+      "label": "inconsistent",
+      "note": "The evidence does not list a current-sensor contribution of 1.5 cycles"
+    },
+    "n39": {
+      "label": "consistent",
+      "note": ""
+    },
+    "n40": {
+      "label": "consistent",
+      "note": ""
+    }
+  }
+}

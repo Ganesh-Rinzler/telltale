@@ -89,3 +89,19 @@ def test_reading_a_manifest_with_the_wrong_families_is_refused(tampered):
     path.write_text(json.dumps({"format": m.FORMAT, "families": {}}), encoding="utf-8")
     with pytest.raises(ValueError, match="families"):
         m.read_manifest(tampered.models_dir)
+
+
+def test_a_missing_or_changed_ranges_file_is_caught(tampered):
+    path = tampered.models_dir / "deviation_ranges.json"
+    path.write_bytes(path.read_bytes() + b" ")
+    assert any("deviation_ranges.json differs" in p for p in check(tampered))
+    path.unlink()
+    assert any("deviation_ranges.json is missing" in p for p in check(tampered))
+
+
+def test_a_manifest_from_before_the_ranges_file_existed_is_refused(tampered):
+    path = tampered.models_dir / m.MANIFEST_NAME
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    del doc["families"]["anomaly"]["artifacts"]["deviation_ranges.json"]
+    path.write_text(json.dumps(doc), encoding="utf-8")
+    assert any("wrong artifacts files" in p for p in check(tampered))

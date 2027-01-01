@@ -71,6 +71,10 @@ def test_manifest_is_valid_and_has_no_overlap(dataset: str) -> None:
     assert manifest["dataset"] == dataset
 
 
+def optional_name() -> str:
+    return "narrative_round2_points.json"
+
+
 def _recorded_hashes() -> dict[str, str]:
     path = _require(SPLITS_DIR / splits.HASHES_FILENAME)
     return json.loads(path.read_text(encoding="utf-8"))
@@ -85,7 +89,9 @@ def test_frozen_file_hash_matches(name: str) -> None:
 
 
 def test_hashes_file_lists_exactly_the_frozen_files() -> None:
-    assert sorted(_recorded_hashes()) == sorted(HASHED_FILES)
+    # narrative_round2_points.json (TAT-90) is hashed once Ganesh has committed it.
+    optional = ("narrative_round2_points.json",) if (SPLITS_DIR / optional_name()).exists() else ()
+    assert sorted(_recorded_hashes()) == sorted((*HASHED_FILES, *optional))
 
 
 @pytest.mark.parametrize("dataset", splits.DATASETS)

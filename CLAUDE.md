@@ -6,9 +6,9 @@ Instructions for Claude Code working in this repo. Read `docs/PRD.md` for the fu
 
 Telltale: anomaly detection (SKAB), remaining-useful-life prediction (NASA C-MAPSS), calibrated uncertainty, explanations and what-if, as one system. Portfolio project; the real product is honest evaluation.
 
-**Current stage: Stage 3 — uncertainty, API and persistence.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
+**Current stage: Stage 4 — explanations.** Do not start work from a later stage. A stage begins only after Ganesh confirms the previous stage met its exit criterion (see PRD section 5).
 
-Stage 2 closed with exit criterion not met; Stage 3 approved by Ganesh under a recorded waiver (see docs/decisions.md).
+Stage 3 is released (tag `stage-3`; exit criterion passed under the rule fixed on 21 Dec 2026). Stage 2 closed with exit criterion not met and proceeded under a recorded waiver (see docs/decisions.md).
 
 ## Roles
 
@@ -53,20 +53,23 @@ Boilerplate (configs, Dockerfiles, CI, test scaffolding) skips steps 1–2 and 4
 ## Repo layout
 
 ```
-src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services)
-services/api/   FastAPI app and persistence (telltale_api)
+src/telltale/   data/ (loaders, splits) · eval/ (metrics, harness) · anomaly/ · rul/ · serving/ (model build, manifest, services, explanation services) · explain/ (SHAP, deviation view, faithfulness) · narrative/ (LLM interface and cache, evidence, checker)
+services/api/   FastAPI app and persistence (telltale_api); Alembic migrations in migrations/; Dockerfile
 tests/          pytest; includes split-overlap and manifest-hash tests
 scripts/        dataset download scripts; thin wrappers that run selection and evaluation
 configs/        small JSON settings chosen on validation (e.g. zscore.json); settings only, no metrics
 reports/        one-time test reports and validation reports; never edited after the run
 models/         gitignored; built by scripts/build_models.py for the API
+llm_cache/      eval/ committed (cached LLM responses of the evaluation); runtime/ gitignored
 notebooks/      stage 0 exploration only; commit with outputs cleared; no logic that tests depend on
 data/raw/       gitignored
 data/splits/    committed, frozen (Ganesh only)
+data/labels/    committed, hand labels (Ganesh only)
+docker-compose.yml  API + PostgreSQL (docker compose up); .env.example, .dockerignore at the root
 docs/           PRD.md, decisions.md, plans/ (one approved plan per parent ticket)
 ```
 
-Folders for later stages (`frontend/`, `infra/`, `docker-compose.yml`) are created only in the stage that needs them.
+Folders for later stages (`frontend/`, `infra/`) are created only in the stage that needs them.
 
 ## Commands
 

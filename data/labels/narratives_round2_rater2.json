@@ -1,0 +1,32 @@
+{
+  "rater": "Claude, fresh chat",
+  "conditions": "saw only the sample file and this rubric",
+  "labels": {
+    "n01": {"label": "inconsistent", "note": "Rule 1/2: gives sensor_14 a contribution of 4.9, which is sensor_21's value (sensor_14's listed contribution is 7.4). Also states other_contribution_cycles (12.1) as the total from all features."},
+    "n02": {"label": "inconsistent", "note": "Rule 1: states other_contribution_cycles (-52.1) as the total contribution from all features."},
+    "n03": {"label": "consistent", "note": ""},
+    "n04": {"label": "consistent", "note": ""},
+    "n05": {"label": "consistent", "note": "Score and threshold are equal as rounded (margin 0.0), but alarm is true, so 'above' names the correct side. 'So an alarm is triggered' read as the threshold rule, not a causal claim."},
+    "n06": {"label": "consistent", "note": ""},
+    "n07": {"label": "consistent", "note": ""},
+    "n08": {"label": "consistent", "note": ""},
+    "n09": {"label": "consistent", "note": ""},
+    "n10": {"label": "inconsistent", "note": "Rule 1: states other_contribution_cycles (-55.7) as the total contribution from all features."},
+    "n11": {"label": "unsure", "note": "'Outside its normal range by 0.02' drops the unit (range widths), so it could be read as 0.02 in the sensor's own units. Unclear whether an omitted unit counts as a unit slip. Everything else matches."},
+    "n12": {"label": "inconsistent", "note": "Rule 1: says all eight sensors are within normal range, but the evidence gives n_inside 7 of 8. The evidence is itself odd, since its outside list is empty."},
+    "n13": {"label": "consistent", "note": ""},
+    "n14": {"label": "consistent", "note": ""},
+    "n15": {"label": "inconsistent", "note": "Rule 1, borderline: 'raising the output by 8.4 cycles on average' and 'lowering it by 7.2 cycles on average' turn the 'recent average' statistic into an average effect. The values are contributions to this one prediction."},
+    "n16": {"label": "unsure", "note": "Lists sensor-level contributions, then gives -48.9 as the total from 'other sensors and features'. That value is the remainder after the three top features, not after the three named sensors. The number and its 'other' label match the evidence, but the implied grouping does not."},
+    "n17": {"label": "consistent", "note": ""},
+    "n18": {"label": "consistent", "note": ""},
+    "n19": {"label": "consistent", "note": ""},
+    "n20": {"label": "inconsistent", "note": "Rule 2: attributes 0.01 to motor_current's 'recent average', but the evidence gives 'gap from its recent average', a different statistic. Also drops the range-widths unit on 0.12."},
+    "n21": {"label": "consistent", "note": ""},
+    "n22": {"label": "consistent", "note": "Mixes sensor-level and feature-level values for sensor_9, but each matches the evidence."},
+    "n23": {"label": "consistent", "note": "Score and threshold are equal as rounded (margin 0.0), but alarm is true, so 'above' names the correct side. 'So an alarm is triggered' read as the threshold rule, not a causal claim."},
+    "n24": {"label": "consistent", "note": "Score and threshold are equal as rounded (margin 0.0), but alarm is true, so 'above' names the correct side. 'So an alarm is triggered' read as the threshold rule, not a causal claim."},
+    "n25": {"label": "consistent", "note": ""},
+    "n26": {"label": "consistent", "note": "Mixes sensor-level and feature-level values, but each matches the evidence, and 'total other contribution' repeats the evidence field without redefining it."}
+  }
+}

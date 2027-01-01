@@ -1,4 +1,6 @@
-"""The database schema (SQLAlchemy 2). Tables are created with create_all; there are no migrations.
+"""The database schema (SQLAlchemy 2). Tables change only through an Alembic migration
+(services/api/migrations): edit a table here and add a revision in the same commit;
+tests/test_migrations.py fails when the two disagree.
 
 What is stored: which model version answered, a summary of each RUL request (count, last cycle and
 a hash, not the history), its outputs, and for each SKAB recording a run summary and its alarm
